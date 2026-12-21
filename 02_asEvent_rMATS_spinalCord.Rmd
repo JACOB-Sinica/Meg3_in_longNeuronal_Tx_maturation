@@ -1,5 +1,5 @@
 ---
-title: "02_asEvent_rMATS_spinalCord"
+title: "asEvent_rMATS_spinalCord"
 author: "JDLuo"
 date: "2026-01-04"
 output: 
