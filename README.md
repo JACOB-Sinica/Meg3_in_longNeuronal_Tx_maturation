@@ -1,10 +1,13 @@
 # Meg3_isoform_support_long_neuronal_transcript_maturation
 ## This repository includes the scripts for data processing of the Meg3-MN1 project
-
-## Authors
 * *Guan-Lin Huang*, et al
 * Manuscript is under revision in PLOS Genetics
 * Any suggestions or questions for the scripts, please feel free to file issues in this repository or contact [Ji-Dung Luo](mailto://adamjdluo@as.edu.tw).
+
+## Data sets and files
+* ChIRP-seq: [GSE2782654](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE272654)
+* bulk RNA-seq: [GSE316087](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE316087)
+* tables and reports available on **Zenodo** [DOI: 10.5281/zenodo.25472234](https://zenodo.org/records/25472234)
 
 ## Contents
 * [**ChIRP_Peak_processing.Rmd**](https://github.com/JACOB-Sinica/Meg3_in_longNeuronal_Tx_maturation/blob/9ddf09e11a9582521428219034d9722eed9a4159/ChIRP_Peak_processing.Rmd):ChIRP-seq data processing, peak identification, and annotation
