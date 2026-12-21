@@ -1,0 +1,424 @@
+---
+title: "revised Fig1L with shuffling motifs"
+author: "JDLuo"
+date: "2026-12-09"
+output: 
+  html_document: 
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+## Set Environment
+* Working directory
+```{r code_setENV_workDir,include=TRUE,eval=FALSE,echo=TRUE}
+base_dir <- "/Users/jdluo/Desktop/Meg3_motif_shuffling"
+res_dir <- file.path(base_dir,"tarMotif_perGene_reshuffle")
+if(!dir.exists(res_dir)) dir.create(res_dir,recursive = TRUE)
+#
+proj <- "batch2"
+```
+```{r proc_setENV_workDir,include=FALSE,eval=TRUE,echo=FALSE}
+base_dir <- "/Users/jdluo/Desktop/Meg3_motif_shuffling"
+res_dir <- file.path(base_dir,"tarMotif_perGene_reshuffle")
+if(!dir.exists(res_dir)) dir.create(res_dir,recursive = TRUE)
+#
+proj <- "batch2"
+```
+
+* Load packages
+```{r code_setENV_loadPack,include=TRUE,eval=FALSE,echo=TRUE}
+library(ggplot2)
+library(GenomeInfoDb)
+```
+```{r proc_setENV_loadPack,include=FALSE,eval=TRUE,echo=FALSE}
+library(ggplot2)
+library(GenomeInfoDb)
+```
+
+## Description
+* This script is build for a revised version of Fig 1L and supplementary table 3
+* The revised table S3 was as the xlsx file: *statRes_peaks_tarMotifbatch2_shuffled_revision.xlsx*
+
+## The peaks identified by the targeted motif
+* Load data
+```{r code_motifEvel_loadData,include=TRUE,eval=FALSE,echo=TRUE}
+load(file.path(base_dir,"annoPeak_batch2_geneInfo.RData"))
+# peak_dat <- annoPeak_dat[annoPeak_dat$mismatch_num < 5,]
+#
+motif_batch <- read.delim(file.path(base_dir,"shuffled_motifs_batch2.csv"),sep=",",stringsAsFactors = FALSE)
+#
+resPeak_list <- list()
+```
+
+* The target motif
+```{r code_evalMotif_tar,include=TRUE,eval=FALSE,echo=TRUE}
+peak_dat <- annoPeak_dat[annoPeak_dat$motif_id == motif_batch$motif_id[motif_batch$category == "targeted"],]
+# peak_dat <- peak_dat[peak_dat$mismatch_num < 5,]
+resPeak_list[["targeted_motif_Meg3"]] <- peak_dat
+resPeak_list[["shuffled_motifs"]] <- motif_batch
+#
+# peak_dat[["neuron"]] <- c("nonNeuron","Neuron")[factor(peak_dat$neuronal,levels = c("no","yes"))]
+peak_dat[["neuron"]] <- factor(peak_dat$neuron,c("nonNeuron","Neuron"))
+peak_dat[["group"]] <- paste0(peak_dat$long_gene,"_",peak_dat$neuron)
+aggr <- aggregate(seqnames ~ gene_id + neuron + long_gene + group,data=peak_dat,FUN=length)
+names(aggr) <- c("gene_id","neuron","long_gene","group","peak_num")
+#
+to_plot <- aggr
+to_plot$long_gene <- factor(to_plot$long_gene,levels = c("regular","long"))
+to_plot$neuron <- factor(to_plot$neuron,levels = c("nonNeuron","Neuron"))
+to_plot$group <- factor(to_plot$group,levels = c("regular_nonNeuron","regular_Neuron","long_nonNeuron","long_Neuron"))
+ggplot(to_plot,aes(x=neuron,y=peak_num,fill=neuron))+geom_violin()+
+  scale_fill_manual(values = c("grey75","grey50"))+
+  labs(x="",y="motif numbers per gene",fill="")+
+  theme_classic()+
+  facet_grid(cols=vars(long_gene))
+ggsave(file.path(res_dir,"bartPlot_tarMotif_peakNum_perGene.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"bartPlot_tarMotif_peakNum_perGene.png"),dpi=300,device = "png")
+```
+```{r show_evalMotif_tar,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+# resPeak_list <- rio::import_list(file.path(res_dir,paste0("statRes_peaks_tarMotif",proj,"_shuffled_revision.xlsx")))
+resPeak_list <- rio::import_list(file.path(res_dir,paste0("statRes_peaks_tarMotifbatch2_shuffled_revision.xlsx")))
+#
+# peak_dat <- resPeak_list[["targeted_motif_Meg3"]]
+# # peak_dat[["neuron"]] <- c("nonNeuron","Neuron")[factor(peak_dat$neuronal,levels = c("no","yes"))]
+# peak_dat[["neuron"]] <- factor(peak_dat$neuron,c("nonNeuron","Neuron"))
+# peak_dat[["group"]] <- paste0(peak_dat$long_gene,"_",peak_dat$neuron)
+# aggr <- aggregate(seqnames ~ gene_id + neuron + long_gene + group,data=peak_dat,FUN=length)
+# names(aggr) <- c("gene_id","neuron","long_gene","group","peak_num")
+# #
+# aggr$group <- factor(aggr$group,levels = c("regular_nonNeuron","regular_Neuron","long_nonNeuron","long_Neuron"))
+# aov <- aov(peak_num ~ group,data=aggr)
+# message("ANOVA")
+# summary(aov)
+# message("posthoc")
+# TukeyHSD(aov)
+message("pairwise comparison")
+dat <- resPeak_list[["tarMotif_Meg3_stat"]]
+DT::datatable(dat)
+#
+message("Violin plot, for Fig 1L")
+knitr::include_graphics(file.path(res_dir,"bartPlot_tarMotif_peakNum_perGene.png"))
+```
+
+## Peak numbers and mismatches in shuffled motifs
+* stat for peak number with mismatches
+```{r code_mismatch_stat,include=TRUE,eval=FALSE,echo=TRUE}
+# peak_dat <- annoPeak_dat[annoPeak_dat$mismatch_num < 5,]
+peak_dat <- annoPeak_dat
+mm_num <- max(peak_dat$mismatch_num)
+aggr <- aggregate(seqnames ~ motif_id + motif_seq,data=peak_dat,FUN=length)
+total <- setNames(aggr$seqnames,aggr$motif_id)
+# #
+aggr <- aggregate(seqnames ~ motif_id + motif_seq + mismatch_num,data=peak_dat,FUN=length)
+#
+dat <- motif_batch
+dat[["total"]] <- total[match(dat$motif_id,names(total))]
+peak_list <- lapply(0:mm_num,function(k,aggr){
+  dat <- data.frame(motif_id=unique(aggr$motif_id),stringsAsFactors = FALSE)
+  num <- setNames(aggr$seqnames[aggr$mismatch_num == k],aggr$motif_id[aggr$mismatch_num == k])
+  dat[["peak_num"]] <- num[match(dat$motif_id,names(num))]
+  dat$peak_num[is.na(dat$peak_num)] <- 0
+  num <- setNames(dat$peak_num,dat$motif_id)
+  return(num)},aggr)
+names(peak_list) <- paste0("mismatch_",0:mm_num)
+peak_mtx <- do.call(cbind,peak_list)
+dat <- cbind(dat,peak_mtx)
+#
+resPeak_list[["tarMotif_shuffled_mismatch"]] <- dat
+```
+
+* make plot
+```{r code_toPlot_peakNum,include=TRUE,eval=FALSE,echo=TRUE}
+## Ordered the motifs by the peak numbers
+tbl <- table(peak_dat$motif_seq)
+tbl <- tbl[order(-tbl)]
+motif_ord <- names(tbl)
+#
+aggr <- aggregate(seqnames ~ motif_id + motif_seq + mismatch_num,data=peak_dat,FUN=length)
+to_plot <- aggr
+names(to_plot) <- c("motif_id","motif_seq","mismatch","peak_number")
+to_plot$motif_seq <- factor(to_plot$motif_seq,levels = motif_ord)
+to_plot$mismatch <- factor(to_plot$mismatch,levels = 0:mm_num)
+toPlot_list <- list("motif_peakNum_mismatch"=to_plot)
+#
+ggplot(to_plot,aes(x=motif_seq,y=peak_number,fill=mismatch))+geom_bar(stat="identity",position = "stack")+
+  labs(x="",y="peak numbers")+
+  theme_classic()+
+  theme(axis.text.x = element_text(angle = 90, hjust = 1,color=c("grey50","black",rep("grey50",length(motif_ord)-2))))
+ggsave(file.path(res_dir,paste0("bartPlot_peakNum_",proj,"_sepByMismatch.pdf")),dpi=300,width=15,height = 7,device = "pdf")
+ggsave(file.path(res_dir,paste0("bartPlot_peakNum_",proj,"_sepByMismatch.png")),dpi=300,width=15,height = 7,device = "png")
+```
+```{r show_toPlot_peakNum,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+dat <- resPeak_list[["tarMotif_shuffled_mismatch"]]
+knitr::include_graphics(file.path(res_dir,paste0("bartPlot_peakNum_",proj,"_sepByMismatch.png")))
+#
+DT::datatable(dat)
+```
+
+## Peak number per gene
+* Access the peak numbers in each gene
+```{r code_peakNum_byGene_stat,include=TRUE,eval=FALSE,echo=TRUE}
+## Aggregate data
+aggr <- aggregate(seqnames ~ gene_id + motif_id + neuron + long_gene, data=peak_dat,FUN=length)
+names(aggr) <- c("gene_id","motif_id","neuron","long_gene","peak_number")
+aggr2 <- aggregate(peak_number ~ motif_id + neuron + long_gene, data=aggr,FUN=mean)
+names(aggr2) <- c("motif_id","neuron","long_gene","peaks_per_gene")
+#
+to_plot <- aggr2
+##
+## make stats
+stat_res <- data.frame(motif_id=unique(to_plot$motif_id),
+                       motif_seq=motif_batch$motif_sequence[match(unique(to_plot$motif_id),motif_batch$motif_id)],
+                       category=c("shuffled","targeted")[factor(as.numeric(unique(to_plot$motif_id) == motif_batch$motif_id[1]),levels = c(0,1))],
+                       stringsAsFactors = FALSE)
+#
+stat_res[["regular_nonNeuron"]] <- sapply(stat_res$motif_id,function(id,to_plot){
+  dat <- to_plot[to_plot$motif_id == id & to_plot$neuron == "nonNeuron" & to_plot$long_gene == "regular",]
+  return(dat$peaks_per_gene)},aggr2)
+#
+stat_res[["regular_Neuron"]] <- sapply(stat_res$motif_id,function(id,to_plot){
+  dat <- to_plot[to_plot$motif_id == id & to_plot$neuron == "Neuron" & to_plot$long_gene == "regular",]
+  return(dat$peaks_per_gene)},aggr2)
+#
+stat_res[["diff_regular"]] <- stat_res$regular_Neuron - stat_res$regular_nonNeuron
+avg <- mean(stat_res$diff_regular[stat_res$category == "shuffled"])
+sd <- sd(stat_res$diff_regular[stat_res$category == "shuffled"])
+stat_res[["zScore_diffRegular"]] <- (stat_res$diff_regular - avg) / sd
+#
+stat_res[["long_nonNeuron"]] <- sapply(stat_res$motif_id,function(id,to_plot){
+  dat <- to_plot[to_plot$motif_id == id & to_plot$neuron == "nonNeuron" & to_plot$long_gene == "long",]
+  return(dat$peaks_per_gene)},aggr2)
+#
+stat_res[["long_Neuron"]] <- sapply(stat_res$motif_id,function(id,to_plot){
+  dat <- to_plot[to_plot$motif_id == id & to_plot$neuron == "Neuron" & to_plot$long_gene == "long",]
+  return(dat$peaks_per_gene)},aggr2)
+#
+stat_res[["diff_long"]] <- stat_res$long_Neuron - stat_res$long_nonNeuron
+avg <- mean(stat_res$diff_long[stat_res$category == "shuffled"])
+sd <- sd(stat_res$diff_long[stat_res$category == "shuffled"])
+stat_res[["zScore_diffLong"]] <- (stat_res$diff_long - avg) / sd
+#
+resPeak_list[["tarMotif_shuffled_perGene"]] <- stat_res
+```
+```{r show_peakNum_byGene_stat,include=TRUE,eval=TRUE,echo=FALSE}
+stat_res <- resPeak_list[["tarMotif_shuffled_perGene"]]
+DT::datatable(stat_res)
+```
+
+* Plot the peak numbers in each gene
+```{r code_toPlot_peakNum_byGene_makePlot,include=TRUE,eval=FALSE,echo=TRUE}
+## Make plot
+toPlot_list <- list()
+dat <- stat_res[,c("motif_id","motif_seq","category","regular_nonNeuron")]
+names(dat) <- c("motif_id","motif_seq","category","peaks_per_gene")
+dat[["long_gene"]] <- "regular"
+dat[["neuron"]] <- "nonNeuron"
+toPlot_list[["regular_nonNeuron"]] <- dat
+#
+dat <- stat_res[,c("motif_id","motif_seq","category","regular_Neuron")]
+names(dat) <- c("motif_id","motif_seq","category","peaks_per_gene")
+dat[["long_gene"]] <- "regular"
+dat[["neuron"]] <- "Neuron"
+toPlot_list[["regular_Neuron"]] <- dat
+#
+dat <- stat_res[,c("motif_id","motif_seq","category","long_nonNeuron")]
+names(dat) <- c("motif_id","motif_seq","category","peaks_per_gene")
+dat[["long_gene"]] <- "long"
+dat[["neuron"]] <- "nonNeuron"
+toPlot_list[["long_nonNeuron"]] <- dat
+#
+dat <- stat_res[,c("motif_id","motif_seq","category","long_Neuron")]
+names(dat) <- c("motif_id","motif_seq","category","peaks_per_gene")
+dat[["long_gene"]] <- "long"
+dat[["neuron"]] <- "Neuron"
+toPlot_list[["long_Neuron"]] <- dat
+#
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$neuronal <- factor(to_plot$neuron,levels = c("nonNeuron","Neuron"))
+to_plot$long_gene <- factor(to_plot$long_gene,levels = c("regular","long"))
+to_plot$category <- factor(to_plot$category,levels = c("shuffled","targeted"))
+#
+ggplot(to_plot,aes(x=neuronal,y=peaks_per_gene))+geom_jitter(width = 0,aes(color=category))+
+  geom_line(aes(group = motif_id,color=category),alpha = 0.5) +
+  scale_color_manual(values=c("grey50","darkred"))+
+  labs(x="",y="average peak number per gene",color="")+
+  theme_classic()+
+  facet_grid(cols=vars(long_gene))
+ggsave(file.path(res_dir,paste0("bartPlot_peakNum_perGene_",proj,"_byMotif.pdf")),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,paste0("bartPlot_peakNum_perGene_",proj,"_byMotif.png")),dpi=300,device = "png")
+```
+```{r show_toPlot_peakNum_byGene,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+knitr::include_graphics(file.path(res_dir,paste0("bartPlot_peakNum_perGene_",proj,"_byMotif.png")))
+```
+
+## The enrichment of targeted motifs in long neuronal genes
+* The difference between neuron and non-neuron genes
+```{r code_toPlot_diffPeak_byGene,include=TRUE,eval=FALSE,echo=TRUE}
+toPlot_list <- list()
+dat <- stat_res[,c("motif_id","motif_seq","category","diff_regular")]
+names(dat) <- c("motif_id","motif_seq","category","diff_avgPeak_perGene")
+dat[["long_gene"]] <- "regular"
+toPlot_list[["regular"]] <- dat
+#
+dat <- stat_res[,c("motif_id","motif_seq","category","diff_long")]
+names(dat) <- c("motif_id","motif_seq","category","diff_avgPeak_perGene")
+dat[["long_gene"]] <- "long"
+toPlot_list[["long"]] <- dat
+#
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$category <- factor(to_plot$category,levels = c("shuffled","targeted"))
+to_plot$long_gene <- factor(to_plot$long_gene,levels = c("regular","long"))
+#
+ggplot(to_plot,aes(x=category,y=diff_avgPeak_perGene,color=category))+geom_jitter(width=0.2)+
+  scale_color_manual(values=c("grey50","darkred"))+
+  labs(x="",y="difference of average peak number per gene (neuron - non-neuron)",color="")+
+  theme_classic()+
+  facet_grid(cols=vars(long_gene))
+ggsave(file.path(res_dir,paste0("bartPlot_diffPeak_perGene_",proj,"_byMotif.pdf")),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,paste0("bartPlot_diffPeak_perGene_",proj,"_byMotif.png")),dpi=300,device = "png")
+```
+```{r show_toPlot_diffPeak_byGene,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+knitr::include_graphics(file.path(res_dir,paste0("bartPlot_diffPeak_perGene_",proj,"_byMotif.png")))
+```
+
+## Stats comparing targeted motifs and shuffled motifs
+```{r code_addStat,include=TRUE,eval=FALSE,echo=TRUE}
+stat_res <- resPeak_list[["tarMotif_shuffled_perGene"]]
+res <- data.frame(category=c("avgPeak_perGene_target","avgPeak_CI95_perGene_shuffled","zScore_target_in_shuffled"),
+                  stringsAsFactors = FALSE)
+#
+# regular_nonNeuron
+peak <- stat_res$regular_nonNeuron[stat_res$category == "shuffled"]
+avg <- mean(peak)
+sd <- sd(peak)
+n <- length(peak)
+ci_low <- avg - 1.96 * (sd / sqrt(n))
+ci_high <- avg + 1.96 * (sd / sqrt(n))
+res[["regular_nonNeuron"]] <- c(round(stat_res$regular_nonNeuron[stat_res$category == "targeted"],3),
+                                paste0(round(avg,3)," (",round(ci_low,3)," ~ ",round(ci_high,3),")"),
+                                round((stat_res$regular_nonNeuron[stat_res$category == "targeted"] - avg) / sd,3))
+#
+# regular_Neuron
+peak <- stat_res$regular_Neuron[stat_res$category == "shuffled"]
+avg <- mean(peak)
+sd <- sd(peak)
+n <- length(peak)
+ci_low <- avg - 1.96 * (sd / sqrt(n))
+ci_high <- avg + 1.96 * (sd / sqrt(n))
+res[["regular_Neuron"]] <- c(round(stat_res$regular_Neuron[stat_res$category == "targeted"],3),
+                                paste0(round(avg,3)," (",round(ci_low,3)," ~ ",round(ci_high,3),")"),
+                                round((stat_res$regular_Neuron[stat_res$category == "targeted"] - avg) / sd,3))
+#
+# diff_regular
+peak <- stat_res$diff_regular[stat_res$category == "shuffled"]
+avg <- mean(peak)
+sd <- sd(peak)
+n <- length(peak)
+ci_low <- avg - 1.96 * (sd / sqrt(n))
+ci_high <- avg + 1.96 * (sd / sqrt(n))
+res[["diff_regular"]] <- c(round(stat_res$diff_regular[stat_res$category == "targeted"],3),
+                                paste0(round(avg,3)," (",round(ci_low,3)," ~ ",round(ci_high,3),")"),
+                                round((stat_res$diff_regular[stat_res$category == "targeted"] - avg) / sd,3))
+#
+# long_nonNeuron
+peak <- stat_res$long_nonNeuron[stat_res$category == "shuffled"]
+avg <- mean(peak)
+sd <- sd(peak)
+n <- length(peak)
+ci_low <- avg - 1.96 * (sd / sqrt(n))
+ci_high <- avg + 1.96 * (sd / sqrt(n))
+res[["long_nonNeuron"]] <- c(round(stat_res$long_nonNeuron[stat_res$category == "targeted"],3),
+                                paste0(round(avg,3)," (",round(ci_low,3)," ~ ",round(ci_high,3),")"),
+                                round((stat_res$long_nonNeuron[stat_res$category == "targeted"] - avg) / sd,3))
+#
+# long_Neuron
+peak <- stat_res$long_Neuron[stat_res$category == "shuffled"]
+avg <- mean(peak)
+sd <- sd(peak)
+n <- length(peak)
+ci_low <- avg - 1.96 * (sd / sqrt(n))
+ci_high <- avg + 1.96 * (sd / sqrt(n))
+res[["long_Neuron"]] <- c(round(stat_res$long_Neuron[stat_res$category == "targeted"],3),
+                                paste0(round(avg,3)," (",round(ci_low,3)," ~ ",round(ci_high,3),")"),
+                                round((stat_res$long_Neuron[stat_res$category == "targeted"] - avg) / sd,3))
+#
+# diff_long
+peak <- stat_res$diff_long[stat_res$category == "shuffled"]
+avg <- mean(peak)
+sd <- sd(peak)
+n <- length(peak)
+ci_low <- avg - 1.96 * (sd / sqrt(n))
+ci_high <- avg + 1.96 * (sd / sqrt(n))
+res[["diff_long"]] <- c(round(stat_res$diff_long[stat_res$category == "targeted"],3),
+                                paste0(round(avg,3)," (",round(ci_low,3)," ~ ",round(ci_high,3),")"),
+                                round((stat_res$diff_long[stat_res$category == "targeted"] - avg) / sd,3))
+#
+resPeak_list[["tarMotif_shuffled_perGene"]] <- res
+rio::export(resPeak_list,file = file.path(res_dir,paste0("statRes_peaks_tarMotif",proj,"_shuffled_revision.xlsx")))
+```
+```{r show_addStat,include=TRUE,eval=TRUE,echo=FALSE}
+stat <- resPeak_list[["stat_tarMotif_shffled"]]
+DT::datatable(stat)
+```
+
+## Pairwise comparison
+```{r code_parwiseComp,include=TRUE,eval=FALSE,echo=TRUE}
+xlsx_file <- "/Users/jdluo/Desktop/Meg3_motif_shuffling/tarMotif_perGene_reshuffle/statRes_peaks_tarMotifbatch2_shuffled_revision.xlsx"
+res_list <- rio::import_list(xlsx_file)
+#
+peak_dat <- res_list$tarMotif_Meg3
+peak_dat[["group"]] <- paste0(peak_dat$long_gene,"_",peak_dat$neuron)
+#
+comp_dat <- data.frame(group1=c(rep("long_Neuron",3),rep("long_nonNeuron",2),"regular_Neuron"),
+                       group2=c("long_nonNeuron","regular_Neuron","regular_nonNeuron",
+                                "regular_Neuron","regular_nonNeuron","regular_nonNeuron"),
+                       stringsAsFactors = FALSE)
+comp_dat[["comp_grp"]] <- paste0(comp_dat$group1,"_minus_",comp_dat$group2)
+#
+aggr <- aggregate(seqnames ~ gene_id + neuron + long_gene + group,data=peak_dat,FUN=length)
+names(aggr) <- c("gene_id","neuron","long_gene","group","peak_num")
+#
+stat_list <- lapply(comp_dat$comp_grp,function(grp,comp_dat,aggr){
+  grp1 <- comp_dat$group1[comp_dat$comp_grp == grp]
+  grp2 <- comp_dat$group2[comp_dat$comp_grp == grp]
+  geNum_grp1 <- length(unique(aggr$gene_id[aggr$group == grp1]))
+  geNum_grp2 <- length(unique(aggr$gene_id[aggr$group == grp2]))
+  peakNum_grp1 <- aggr$peak_num[aggr$group == grp1]
+  peakNum_grp2 <- aggr$peak_num[aggr$group == grp2]
+  #
+  mw_res <- wilcox.test(peakNum_grp1,peakNum_grp2,alternative = "two.sided")
+  pval <- mw_res$p.value[1]
+  #
+  res <- data.frame(comp_grp=grp,
+                    group1=grp1,
+                    geneNum_grp1=geNum_grp1,
+                    avg_peakNum_grp1=mean(peakNum_grp1),
+                    sd_peakNum_grp1=sd(peakNum_grp1),
+                    group2=grp2,
+                    geneNum_grp2=geNum_grp2,
+                    avg_peakNum_grp2=mean(peakNum_grp2),
+                    sd_peakNum_grp2=sd(peakNum_grp2),
+                    diff_peakNum=mean(peakNum_grp1) - mean(peakNum_grp2),
+                    pval=format(pval,scientific = TRUE,digits = 3),
+                    stringsAsFactors = FALSE)
+  return(res)},comp_dat,aggr)
+stat_res <- do.call(rbind,stat_list)
+stat_res[["FDR"]] <- p.adjust(stat_res$pval,method = "fdr")
+#
+res_list[["tarMotif_Meg3_stat"]] <- stat_res
+res_list <- res_list[c("targeted_motif_Meg3","tarMotif_Meg3_stat","shuffled_motifs","peakNum_byMismatch","peak_perGene","stat")]
+names(res_list) <- c("tarMotif_Meg3","tarMotif_Meg3_stat","selected_shuffled_motifs","tarMotif_shuffled_mismatch","tarMotif_shuffled_perGene","stat_tarMotif_shffled")
+#
+rio::export(res_list,file = file.path(res_dir,"statRes_peaks_tarMotifbatch2_shuffled_revision.xlsx"))
+```
+
+## Sessions
+```{r session,include=TRUE,eval=TRUE,echo=FALSE}
+sessionInfo()
+```
+
+---
+**The JACOB Team, Jun-An Chen Lab, Institute of Molecular Biology, Academia Sinica, Taipei, Taiwan**

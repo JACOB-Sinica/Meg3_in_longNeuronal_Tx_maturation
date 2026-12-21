@@ -1,0 +1,191 @@
+---
+title: "ChIRP-seq data processing"
+author: "JDLuo"
+date: "2026-08-11"
+output: 
+  html_document: 
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+## Data processing by each sample
+* The ChIRP-seq rraw data was available on GEO, acc no. [GSE272654](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE272654).
+* The fastq files were aligned to mouse mm10 referrence genome by **Bowtie2** with default parameters.
+* The aligned reads were sorted and indexed by **samtools**.
+* The sorted bam files were used to call peaks by **MACS2** with default parameters.
+* The peasks were stored in *bigwig* format.
+```{r ext_bw,include=TRUE,eval=FALSE,echo=TRUE}
+tar_dir <- "/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1"
+bw_files <- dir(tar_dir,pattern = "(.*).bw",full.names = TRUE)
+names(bw_files) <- gsub("(.*).bw","\\1",basename(bw_files))
+#
+peak_list <- lapply(names(bw_files),function(id,bw_files){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr_dat <- as.data.frame(gr)
+  gr_dat[["sample"]] <- id
+  gr_dat <- gr_dat[gr_dat$seqnames %in% paste0("chr",c(1:19,"X","Y","M")),]
+  return(gr_dat)},bw_files)
+names(peak_list) <- names(bw_files)
+save("peak_list",
+     file = "/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3.RData")
+#
+peak_dat <- do.call(rbind,peak_list)
+aggr <- aggregate(seqnames ~ sample,data=peak_dat,FUN=length)
+write.table(aggr,
+            file = "/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3.csv",
+            sep = ",",quote = FALSE,row.names = FALSE)
+```
+```{r peak_aggr,include=TRUE,eval=TRUE,echo=FALSE}
+dat <- read.delim("/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3.csv",sep = ",",header = TRUE)
+DT::datatable(dat)
+```
+
+## Meg3-specific peaks and annotation
+* The Meg3-associated peaks were selected by the following
+  + The peaks oeverlaped in the *union* of WT replicates
+  + The peaks would not be identified in the *union* of peaks in WT after RNaseA treatment.
+  + The peaks shall not be identified in the *union* of peaks in Meg3 KO samples.
+```{r peak_filt,include=TRUE,eval=FALSE,echo=TRUE}
+resGR_list <- list()
+#
+tar_sam <- c("MN1_WT_rep1","MN1_WT_rep2")
+gr_list <- lapply(tar_sam,function(id,bw_files,quant=0.9){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr <- gr[seqnames(gr) %in% paste0("chr",c(1:19,"X","Y","M"))]
+  gr <- gr[width(gr) >= 200 & width(gr) < 1000]
+  # gr <- gr[gr$score >= quantile(gr$score,quant)]
+  return(gr)},bw_files,quant=0.9)
+gr <- do.call("c",gr_list)
+# gr <- reduce(gr)
+# gr <- GenomicRanges::union(gr_list[[1]],gr_list[[2]])
+resGR_list[["WT"]] <- gr
+#
+tar_sam <- c("MN1_WT_R_rep1","MN1_WT_R_rep2")
+gr_list <- lapply(tar_sam,function(id,bw_files,quant=0.9){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr <- gr[seqnames(gr) %in% paste0("chr",c(1:19,"X","Y","M"))]
+  gr <- gr[width(gr) >= 200 & width(gr) < 1000]
+  # gr <- gr[gr$score >= quantile(gr$score,quant)]
+  return(gr)},bw_files,quant=0.9)
+gr <- do.call("c",gr_list)
+# gr <- reduce(gr)
+# gr <- GenomicRanges::union(gr_list[[1]],gr_list[[2]])
+resGR_list[["WT_RNase"]] <- gr
+#
+tar_sam <- c("MN1_KD_rep1","MN1_KD_rep2")
+gr_list <- lapply(tar_sam,function(id,bw_files,quant=0.9){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr <- gr[seqnames(gr) %in% paste0("chr",c(1:19,"X","Y","M"))]
+  gr <- gr[width(gr) >= 200 & width(gr) < 1000]
+  # gr <- gr[gr$score >= quantile(gr$score,quant)]
+  return(gr)},bw_files,quant=0.9)
+gr <- do.call("c",gr_list)
+# gr <- reduce(gr)
+# gr <- GenomicRanges::union(gr_list[[1]],gr_list[[2]])
+resGR_list[["KO"]] <- gr
+##
+## Peaks in WT but not in KO and WT_RNase
+# filt out WT_RNase
+idx <- findOverlaps(resGR_list$WT,resGR_list$WT_RNase,ignore.strand=TRUE)
+ov1 <- unique(idx@from)
+WT_minusWTR <- resGR_list$WT[!c(1:length(resGR_list$WT)) %in% ov1]
+#
+idx <- findOverlaps(WT_minusWTR,resGR_list$KO,ignore.strand=TRUE)
+ov2 <- unique(idx@from)
+WT_minusWTR_minusKO <- WT_minusWTR[!c(1:length(WT_minusWTR)) %in% ov2]
+#
+WT_minusWTR_minusKO <- reduce(WT_minusWTR_minusKO)
+WT_minusWTR_minusKO <- WT_minusWTR_minusKO[width(WT_minusWTR_minusKO) < 1000]
+#
+resGR_list[["filtered"]] <- WT_minusWTR_minusKO
+save("resGR_list",file = "/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3_filt_MN1.RData")
+##
+## MN2 peaks
+tar_dir <- "/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN2"
+bw_files <- dir(tar_dir,pattern = "(.*).bw",full.names = TRUE)
+names(bw_files) <- gsub("(.*).bw","\\1",basename(bw_files))
+#
+resGR_list <- list()
+#
+tar_sam <- c("MN2_WT_rep1","MN2_WT_rep2")
+gr_list <- lapply(tar_sam,function(id,bw_files,quant=0.9){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr <- gr[seqnames(gr) %in% paste0("chr",c(1:19,"X","Y","M"))]
+  gr <- gr[width(gr) >= 200 & width(gr) < 1000]
+  # gr <- gr[gr$score >= quantile(gr$score,quant)]
+  return(gr)},bw_files,quant=0.9)
+gr <- do.call("c",gr_list)
+# gr <- reduce(gr)
+# gr <- GenomicRanges::union(gr_list[[1]],gr_list[[2]])
+resGR_list[["WT"]] <- gr
+#
+tar_sam <- c("MN2_WT_R_rep1","MN2_WT_R_rep2")
+gr_list <- lapply(tar_sam,function(id,bw_files,quant=0.9){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr <- gr[seqnames(gr) %in% paste0("chr",c(1:19,"X","Y","M"))]
+  gr <- gr[width(gr) >= 200 & width(gr) < 1000]
+  # gr <- gr[gr$score >= quantile(gr$score,quant)]
+  return(gr)},bw_files,quant=0.9)
+gr <- do.call("c",gr_list)
+# gr <- reduce(gr)
+# gr <- GenomicRanges::union(gr_list[[1]],gr_list[[2]])
+resGR_list[["WT_RNase"]] <- gr
+#
+tar_sam <- c("MN2_KD_rep1","MN2_KD_rep2")
+gr_list <- lapply(tar_sam,function(id,bw_files,quant=0.9){
+  bw <- bw_files[id]
+  gr <- rtracklayer::import.bw(bw)
+  gr <- gr[seqnames(gr) %in% paste0("chr",c(1:19,"X","Y","M"))]
+  gr <- gr[width(gr) >= 200 & width(gr) < 1000]
+  # gr <- gr[gr$score >= quantile(gr$score,quant)]
+  return(gr)},bw_files,quant=0.9)
+gr <- do.call("c",gr_list)
+# gr <- reduce(gr)
+# gr <- GenomicRanges::union(gr_list[[1]],gr_list[[2]])
+resGR_list[["KO"]] <- gr
+##
+## Peaks in WT but not in KO and WT_RNase
+# filt out WT_RNase
+idx <- findOverlaps(resGR_list$WT,resGR_list$WT_RNase,ignore.strand=TRUE)
+ov1 <- unique(idx@from)
+WT_minusWTR <- resGR_list$WT[!c(1:length(resGR_list$WT)) %in% ov1]
+#
+idx <- findOverlaps(WT_minusWTR,resGR_list$KO,ignore.strand=TRUE)
+ov2 <- unique(idx@from)
+WT_minusWTR_minusKO <- WT_minusWTR[!c(1:length(WT_minusWTR)) %in% ov2]
+#
+WT_minusWTR_minusKO <- reduce(WT_minusWTR_minusKO)
+WT_minusWTR_minusKO <- WT_minusWTR_minusKO[width(WT_minusWTR_minusKO) < 1000]
+#
+resGR_list[["filtered"]] <- WT_minusWTR_minusKO
+save("resGR_list",file = "/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3_filt_MN2.RData")
+##
+## compare peaks in MN1 and MN2
+load("/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3_filt_MN1.RData")
+peak_mn1 <- resGR_list$filtered
+#
+load("/Volumes/N517/Kuan-Wei Chen/Sequencing/Submit to GEO/ChIRP_MN1/ChIRP_Peaks_Meg3_filt_MN2.RData")
+peak_mn2 <- resGR_list$filtered
+#
+idx <- findOverlaps(peak_mn1,peak_mn2,ignore.strand=TRUE)
+#
+dat <- rio::import("/Volumes/N517/Ji-Dung Luo/00_Project_Meg3/ChIRP_MN1_mm10_ensembl_v102/Supplementary table 1 Meg3 targeting sites.xlsx")
+peak_fix <- GRanges(seqnames = dat$seqnames,IRanges(start=dat$start,end=dat$end,width=dat$width),strand=dat$strand)
+idx <- findOverlaps(peak_fix,peak_mn1,ignore.strand=TRUE)
+```
+
+## Sessions
+```{r sessions,include=TRUE,eval=TRUE,echo=FALSE}
+sessionInfo()
+```
+
+The Jun-An Chen Lab, Institute of Molecular Biology, Academia Sinica, Taiwan

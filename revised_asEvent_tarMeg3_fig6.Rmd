@@ -1,0 +1,103 @@
+---
+title: "AS event re-evaluation"
+author: "JDLuo"
+date: "2026-12-05"
+output: 
+  html_document:
+    code_fold: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+## Remake plots
+```{r load_data, include=TRUE, eval=FALSE, echo=TRUE}
+library(ggplot2)
+#
+base_dir <- "/Users/jdluo/Desktop/asEvent_revised"
+tar_file <- file.path(base_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx")
+res_list <- rio::import_list(tar_file)
+res_list <- lapply(res_list,function(dat){
+  dat$delta_PSI <- dat$diff_IncLvl
+  dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$delta_PSI) >= 0.1 & dat$FDR < 0.05),levels = c(0,1))]
+  return(dat)
+})
+#
+as_dat <- do.call(rbind,res_list)
+res_list[["asEvent_sig"]] <- as_dat[as_dat$sig == "yes",]
+rio::export(res_list,file = file.path(base_dir,"resDat_asEvent_rMATS_tarMeg3_revised.xlsx"))
+#
+to_plot <-as_dat
+ggplot(to_plot,aes(x=delta_PSI,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.05),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="delta_PSI",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()
+ggsave(file.path(base_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(base_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+aggr <- aggregate(event_id ~ asType,data=to_plot[as_dat$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+to_plot <- aggr
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x="",y=event_id,fill=asType))+
+  geom_bar(stat="identity",width=1,color="white")+
+  coord_polar("y",start=0)+
+  theme_void()+
+  geom_text(aes(label = asType),position=position_stack(vjust=0.5))+
+  scale_fill_brewer(palette = "Set1")
+ggsave(file.path(base_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(base_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## enriched 
+as_sig <- as_dat[as_dat$sig == "yes",]
+tbl <- table(as_sig$Meg3_targets,as_sig$long_gene=="long" & as_sig$neuron_GSE162610 == "yes")
+chisq_res <- chisq.test(tbl)
+pval <- chisq_res$p.value[1]
+#
+to_plot <- data.frame(
+  group = c("Long Neuronal","Others"),
+  prop = c(15/(15+58),24/(24+353)),
+  stringsAsFactors = FALSE)
+to_plot$group <- factor(to_plot$group,levels = c("Others","Long Neuronal"))
+ggplot(to_plot,aes(x=group,y=prop,fill=group))+
+  geom_bar(stat="identity")+
+  scale_fill_manual(values = c("grey","grey50"))+
+  labs(x="",y="Proportion in Meg3 targets",
+       title = paste0("p-value: ",format(pval,scientific = TRUE,digits = 3)))+
+  theme_classic()
+ggsave(file.path(base_dir,"barPlot_prop_tarMeg3_neuronLong_vs_others_asEvent_rMATS_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(base_dir,"barPlot_prop_tarMeg3_neuronLong_vs_others_asEvent_rMATS_spinalCord.png"),dpi=300,device = "png")
+```
+
+## Results
+```{r show_res,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+base_dir <- "/Users/jdluo/Desktop/asEvent_revised"
+res_list <- rio::import_list(file.path(base_dir,"resDat_asEvent_rMATS_tarMeg3_revised.xlsx"))
+#
+dat <- res_list$asEvent_sig
+message("significant as events")
+table(dat$asType)
+DT::datatable(dat)
+#
+message("volcano plot")
+knitr::include_graphics(file.path(base_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.png"))
+#
+message("pie plot")
+knitr::include_graphics(file.path(base_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.png"))
+#
+message("genes with alternative splicing were enriched in Meg3-targeted long-neuronal genes")
+knitr::include_graphics(file.path(base_dir,"barPlot_prop_tarMeg3_neuronLong_vs_others_asEvent_rMATS_spinalCord.png"))
+```
+
+## sessions
+```{r session,include=TRUE,eval=TRUE,echo=FALSE}
+sessionInfo()
+```
+
+---
+**The JACOB Team, Jun-An Chen Lab, Institute of Molecular Biology, Academia Sinica, Taipei, Taiwan.**

@@ -1,0 +1,1275 @@
+---
+title: "02_asEvent_rMATS_spinalCord"
+author: "JDLuo"
+date: "2026-01-04"
+output: 
+  html_document: 
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+## Data processing
+* Gathering information
+```{r data_proc,include=TRUE,eval=FALSE,echo=TRUE}
+## Load data
+base_dir <- "/Volumes/N517/Ji-Dung Luo/00_Meg3/mouse_spinal_cord/rMATS/"
+res_dir <- file.path(base_dir,"resDat_rMATS")
+dir.create(res_dir)
+##
+## aggregate data
+library(BiocParallel)
+param <- MulticoreParam(workers = 10)
+#
+asEvent_files <- dir(base_dir,pattern="(.*)\\.MATS\\.JCEC.txt",full.names = TRUE)
+names(asEvent_files) <- gsub("(.*)\\.MATS\\.JCEC.txt","\\1",basename(asEvent_files))
+#
+asEvent_list <- list()
+#
+# A3SS
+as_type <- "A3SS"
+dat <- read.delim(asEvent_files[as_type],sep="\t",stringsAsFactors = FALSE)
+res_list <- bplapply(dat$ID,function(id,dat,as_type){
+  strand <- dat$strand[dat$ID == id]
+  chr <- dat$chr[dat$ID == id]
+  if(strand == "+"){
+    start <- dat$longExonStart_0base[dat$ID == id]
+    end <- dat$shortES[dat$ID == id]
+  }else{
+    start <- dat$shortES[dat$ID == id]
+    end <- dat$longExonEnd[dat$ID == id]
+  }
+  res <- data.frame(asID=paste0(as_type,"_",id),
+                    gene_id=dat$GeneID[dat$ID == id],
+                    gene_symbol=dat$geneSymbol[dat$ID == id],
+                    chr=chr,
+                    start=start,
+                    end=end,
+                    strand=strand,
+                    IncLvl1=dat$IncLevel1[dat$ID == id],
+                    IncLvl2=dat$IncLevel2[dat$ID == id],
+                    diff_IncLvl=dat$IncLevelDifference[dat$ID == id],
+                    pValue=dat$PValue[dat$ID == id],
+                    FDR=dat$FDR[dat$ID == id],
+                    asType=as_type,
+                    stringsAsFactors = FALSE)
+  return(res)
+},dat,as_type,BPPARAM = param)
+res <- do.call(rbind,res_list)
+asEvent_list[[as_type]] <- res
+#
+# A5SS
+as_type <- "A5SS"
+dat <- read.delim(asEvent_files[as_type],sep="\t",stringsAsFactors = FALSE)
+res_list <- bplapply(dat$ID,function(id,dat,as_type){
+  strand <- dat$strand[dat$ID == id]
+  chr <- dat$chr[dat$ID == id]
+  if(strand == "+"){
+    start <- dat$shortEE[dat$ID == id]
+    end <- dat$longExonEnd[dat$ID == id]
+  }else{
+    start <- dat$longExonStart_0base[dat$ID == id]
+    end <- dat$shortES[dat$ID == id]
+  }
+  res <- data.frame(asID=paste0(as_type,"_",id),
+                    gene_id=dat$GeneID[dat$ID == id],
+                    gene_symbol=dat$geneSymbol[dat$ID == id],
+                    chr=chr,
+                    start=start,
+                    end=end,
+                    strand=strand,
+                    IncLvl1=dat$IncLevel1[dat$ID == id],
+                    IncLvl2=dat$IncLevel2[dat$ID == id],
+                    diff_IncLvl=dat$IncLevelDifference[dat$ID == id],
+                    pValue=dat$PValue[dat$ID == id],
+                    FDR=dat$FDR[dat$ID == id],
+                    asType=as_type,
+                    stringsAsFactors = FALSE)
+  return(res)
+},dat,as_type,BPPARAM = param)
+res <- do.call(rbind,res_list)
+asEvent_list[[as_type]] <- res
+#
+# MXE
+as_type <- "MXE"
+dat <- read.delim(asEvent_files[as_type],sep="\t",stringsAsFactors = FALSE)
+res_list <- bplapply(dat$ID,function(id,dat,as_type){
+  strand <- dat$strand[dat$ID == id]
+  chr <- dat$chr[dat$ID == id]
+  if(strand == "+"){
+    start <- dat$X1stExonStart_0base[dat$ID == id]
+    end <- dat$X2ndExonEnd[dat$ID == id]
+  }else{
+    start <- dat$X1stExonStart_0base[dat$ID == id]
+    end <- dat$X2ndExonEnd[dat$ID == id]
+  }
+  res <- data.frame(asID=paste0(as_type,"_",id),
+                    gene_id=dat$GeneID[dat$ID == id],
+                    gene_symbol=dat$geneSymbol[dat$ID == id],
+                    chr=chr,
+                    start=start,
+                    end=end,
+                    strand=strand,
+                    IncLvl1=dat$IncLevel1[dat$ID == id],
+                    IncLvl2=dat$IncLevel2[dat$ID == id],
+                    diff_IncLvl=dat$IncLevelDifference[dat$ID == id],
+                    pValue=dat$PValue[dat$ID == id],
+                    FDR=dat$FDR[dat$ID == id],
+                    asType=as_type,
+                    stringsAsFactors = FALSE)
+  return(res)
+},dat,as_type,BPPARAM = param)
+res <- do.call(rbind,res_list)
+asEvent_list[[as_type]] <- res
+#
+# SE
+as_type <- "SE"
+dat <- read.delim(asEvent_files[as_type],sep="\t",stringsAsFactors = FALSE)
+res_list <- bplapply(dat$ID,function(id,dat,as_type){
+  strand <- dat$strand[dat$ID == id]
+  chr <- dat$chr[dat$ID == id]
+  if(strand == "+"){
+    start <- dat$exonStart_0base[dat$ID == id]
+    end <- dat$exonEnd[dat$ID == id]
+  }else{
+    start <- dat$exonStart_0base[dat$ID == id]
+    end <- dat$exonEnd[dat$ID == id]
+  }
+  res <- data.frame(asID=paste0(as_type,"_",id),
+                    gene_id=dat$GeneID[dat$ID == id],
+                    gene_symbol=dat$geneSymbol[dat$ID == id],
+                    chr=chr,
+                    start=start,
+                    end=end,
+                    strand=strand,
+                    IncLvl1=dat$IncLevel1[dat$ID == id],
+                    IncLvl2=dat$IncLevel2[dat$ID == id],
+                    diff_IncLvl=dat$IncLevelDifference[dat$ID == id],
+                    pValue=dat$PValue[dat$ID == id],
+                    FDR=dat$FDR[dat$ID == id],
+                    asType=as_type,
+                    stringsAsFactors = FALSE)
+  return(res)
+},dat,as_type,BPPARAM = param)
+res <- do.call(rbind,res_list)
+asEvent_list[[as_type]] <- res
+#
+# RI
+as_type <- "RI"
+dat <- read.delim(asEvent_files[as_type],sep="\t",stringsAsFactors = FALSE)
+res_list <- bplapply(dat$ID,function(id,dat,as_type){
+  strand <- dat$strand[dat$ID == id]
+  chr <- dat$chr[dat$ID == id]
+  if(strand == "+"){
+    start <- dat$riExonStart_0base[dat$ID == id]
+    end <- dat$riExonEnd[dat$ID == id]
+  }else{
+    start <- dat$riExonStart_0base[dat$ID == id]
+    end <- dat$riExonEnd[dat$ID == id]
+  }
+  res <- data.frame(asID=paste0(as_type,"_",id),
+                    gene_id=dat$GeneID[dat$ID == id],
+                    gene_symbol=dat$geneSymbol[dat$ID == id],
+                    chr=chr,
+                    start=start,
+                    end=end,
+                    strand=strand,
+                    IncLvl1=dat$IncLevel1[dat$ID == id],
+                    IncLvl2=dat$IncLevel2[dat$ID == id],
+                    diff_IncLvl=dat$IncLevelDifference[dat$ID == id],
+                    pValue=dat$PValue[dat$ID == id],
+                    FDR=dat$FDR[dat$ID == id],
+                    asType=as_type,
+                    stringsAsFactors = FALSE)
+  return(res)
+},dat,as_type,BPPARAM = param)
+res <- do.call(rbind,res_list)
+asEvent_list[[as_type]] <- res
+##
+## Add gene info
+gene_file <- "/Volumes/N517/Ji-Dung Luo/00_Meg3/geneInfo_mm10_ensembl_v102_Meg3_targets_longGene_neuronal.xlsx"
+gene_dat <- rio::import(gene_file)
+#
+asEvent_list <- lapply(asEvent_list,function(dat,gene_dat){
+  dat[["Meg3_targets"]] <- gene_dat$Meg3_targets[match(dat$gene_id,gene_dat$gene_id)]
+  dat[["long_gene"]] <- gene_dat$long_gene[match(dat$gene_id,gene_dat$gene_id)]
+  dat[["tarMeg3_neuronal"]] <- gene_dat$tarMeg3_neuronal[match(dat$gene_id,gene_dat$gene_id)]
+  dat[["neuron_GSE162610"]] <- gene_dat$neuron_GSE162610[match(dat$gene_id,gene_dat$gene_id)]
+  return(dat)},gene_dat)
+#
+asEvent_list <- lapply(asEvent_list,function(dat){
+  dat <- dat[order(dat$FDR,-dat$diff_IncLvl),]
+  return(dat)})
+rio::export(asEvent_list,file = file.path(res_dir,"resDat_asEvent_rMATS_geneInfo.xlsx"))
+##
+## Calculate the distance between as events and ChIRP peaks
+# Load ChIRP peaks
+meg3_tar <- rio::import("/Volumes/N517/Ji-Dung Luo/00_Meg3/mouse_spinal_cord/Supplementary table 1 Meg3 targeting sites.xlsx")
+gr_peak <- GRanges(seqnames = meg3_tar$seqnames,IRanges(start=meg3_tar$start,end = meg3_tar$end),strand = meg3_tar$strand)
+seqlevelsStyle(gr_peak) <- "UCSC"
+#
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo.xlsx"))
+asEvent_list <- lapply(asEvent_list,function(dat,gr_peak){
+  require(BiocParallel)
+  require(GenomicRanges)
+  param <- MulticoreParam(workers = 10)
+  #
+  dat <- dat[dat$chr %in% seqnames(gr_peak),]
+  #
+  tar_list <- bplapply(dat$asID,function(id,dat,gr_peak){
+    # tar <- as_dat$exon[as_dat$event_id == id]
+    chr <- dat$chr[dat$asID == id]
+    start <- dat$start[dat$asID == id]
+    end <- dat$end[dat$asID == id]
+    strand <- dat$strand[dat$asID == id]
+    #
+    peak_dat <- data.frame(chr=seqnames(gr_peak),start=start(gr_peak),end=end(gr_peak),stringsAsFactors = FALSE)
+    peak_sel <- peak_dat[peak_dat$chr == chr,]
+    peak_start <- peak_sel$start
+    peak_end <- peak_sel$end
+    #
+    dist_up <- c()
+    dist_dn <- c()
+    #
+    for(k in 1:length(peak_sel$chr)){
+      if(strand == "+"){
+        if(peak_end[k] <= start){
+            dist_up[k] <- start - peak_end[k]
+            dist_dn[k] <- NA
+        }else if(peak_start[k] >= end ){
+            dist_up[k] <- NA
+            dist_dn[k] <- peak_start[k] - end
+        }else if(peak_start[k] < start & peak_end[k] > start){
+            dist_up[k] <- start - peak_start[k]
+            dist_dn[k] <- NA
+        }else if(peak_end[k] > end & peak_start[k] < end){
+          dist_up[k] <- NA
+          dist_dn[k] <- peak_end[k] - end
+        }else{
+          dist_up[k] <- peak_start[k] - start
+          dist_dn[k] <- end - peak_end[k]}
+      }else{
+        if(peak_start[k] >= end){
+          dist_up[k] <- peak_start[k] - end
+          dist_dn[k] <- NA
+        }else if(peak_end[k] <= start){
+          dist_up[k] <- NA
+          dist_dn[k] <- start - peak_end[k]
+        }else if(peak_end[k] > end & peak_start[k] < end){
+          dist_up[k] <- peak_end[k] - end
+          dist_dn[k] <- NA
+        }else if(peak_start[k] < start & peak_end[k] > start){
+          dist_up[k] <- NA
+          dist_dn[k] <- start - peak_start[k]
+        }else{
+          dist_up[k] <- end - peak_end[k]
+          dist_dn[k] <- peak_start[k] - start}}}
+    #
+    dist_up <- dist_up[!is.na(dist_up)]
+    dist_dn <- dist_dn[!is.na(dist_dn)]
+    if(length(dist_up) == 0){min_distUP <- NA}else{min_distUP=min(dist_up,na.rm=TRUE)}
+    if(length(dist_dn) == 0){min_distDN <- NA}else{min_distDN=min(dist_dn,na.rm=TRUE)}
+    #
+    res <- data.frame(event_id=id,
+                      chr=chr,
+                      start=start,
+                      end=end,
+                      strand=strand,
+                      gene_id=dat$gene_id[dat$asID == id],
+                      gene_symbol=dat$gene_symbol[dat$asID == id],
+                      IncLvl1=dat$IncLvl1[dat$asID == id],
+                      IncLvl2=dat$IncLvl2[dat$asID == id],
+                      diff_IncLvl=dat$diff_IncLvl[dat$asID == id],
+                      FDR=dat$FDR[dat$asID == id],
+                      asType=dat$asType[dat$asID == id],
+                      Meg3_targets=dat$Meg3_targets[dat$asID  == id],
+                      long_gene=dat$long_gene[dat$asID == id],
+                      tarMeg3_neuronal=dat$tarMeg3_neuronal[dat$asID == id],
+                      neuron_GSE162610=dat$neuron_GSE162610[dat$asID == id],
+                      dist_to_upstream_peak=min_distUP,
+                      dist_to_dnstream_peak=min_distDN,
+                      stringsAsFactors = FALSE)
+    return(res)},dat,gr_peak,BPPARAM=param)
+  #
+  tar_dat <- do.call(rbind,tar_list)
+  tar_dat <- tar_dat[order(tar_dat$FDR,-tar_dat$diff_IncLvl),]
+  return(tar_dat)},gr_peak)
+#
+rio::export(asEvent_list,file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+##
+## END
+```
+
+* Make figures and statistics
+```{r revisedPlot_orig,include=TRUE,eval=FALSE,echo=TRUE}
+## Intersection with Meg3 targets
+library(ggplot2)
+library(ggVennDiagram)
+library(ComplexHeatmap)
+#
+# base_dir <- "/Volumes/N517/Ji-Dung Luo/00_Meg3/mouse_spinal_cord/rMATS/"
+base_dir <- "/Volumes/JDLuo_2TB/01_Meg3/mouse_spinal_cord/rMATS/"
+res_dir <- file.path(base_dir,"resDat_rMATS")
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$diff_IncLvl) >= 0.1 & dat$FDR < 0.25),levels = c(0,1))];return(dat)})
+# asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(dat$FDR < 0.05),levels = c(0,1))];return(dat)})
+as_dat <- do.call(rbind,asEvent_list)
+#
+asGe_list <- list("long_neuronal"=unique(as_dat$event_id[as_dat$sig == "yes" & as_dat$long_gene == "long" & as_dat$neuron_GSE162610 == "yes"]),
+                   "Meg3_targets"=unique(as_dat$event_id[as_dat$sig == "yes" & as_dat$Meg3_targets == "yes"]))
+ggVennDiagram(asGe_list)
+ggsave(file.path(res_dir,"venDiagram_asEvent_rMATS_longNeuron_tarMeg3_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"venDiagram_asEvent_rMATS_longNeuron_tarMeg3_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## Volcano plot
+to_plot <- as_dat
+aggr <- aggregate(event_id ~ asType,data=to_plot[to_plot$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+#
+ggplot(to_plot,aes(x=diff_IncLvl,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.25),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="diff_IncLevel",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+ggplot(to_plot,aes(x=diff_IncLvl,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.25),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="diff_IncLevel",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()+
+  facet_grid(cols=vars(asType))
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## Make pie chart
+aggr <- aggregate(event_id ~ asType,data=as_dat[as_dat$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+to_plot <- aggr
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x="",y=event_id,fill=asType))+
+  geom_bar(stat="identity",width=1,color="white")+
+  coord_polar("y",start=0)+
+  theme_void()+
+  geom_text(aes(label = asType),position=position_stack(vjust=0.5))+
+  scale_fill_brewer(palette = "Set1")
+ggsave(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## multiple comparison ~ neuron + long genes
+as_dat <- do.call(rbind,asEvent_list)
+gene_info <- dplyr::select(as_dat,gene_id,gene_symbol,long_gene,neuron_GSE162610,Meg3_targets)
+gene_info <- gene_info[!duplicated(gene_info$gene_id),]
+gene_info[["length"]] <- c("short","long")[factor(as.numeric(gene_info$long_gene == "long"),levels = c(0,1))]
+gene_info[["neuron"]] <- c("non-neuron","neuron")[factor(as.numeric(gene_info$neuron_GSE162610 == "yes"),levels = c(0,1))]
+#
+aggr <- aggregate(event_id ~ gene_id,dat=as_dat[as_dat$sig == "yes",],FUN=length)
+gene_info[["num_asEvent"]] <- aggr$event_id[match(gene_info$gene_id,aggr$gene_id)]
+gene_info$num_asEvent[is.na(gene_info$num_asEvent)] <- 0
+#
+gene_info$length <- factor(gene_info$length,levels = c("short","long"))
+gene_info$neuron <- factor(gene_info$neuron,levels=c("non-neuron","neuron"))
+gene_info[["group"]] <- paste0(gene_info$neuron,"_",gene_info$length)
+gene_info$group <- factor(gene_info$group,levels = c("neuron_long","neuron_short","non-neuron_long","non-neuron_short"))
+gene_info <- dplyr::select(gene_info,gene_id,gene_symbol,length,neuron,Meg3_targets,num_asEvent,group)
+names(gene_info) <- c("gene_id","gene_symbol","long_genes","neuron_genes","Meg3_targets","number_asEvent","group")
+aov <- aov(number_asEvent ~ group,data=gene_info)
+summary(aov)
+TukeyHSD(aov)
+rio::export(gene_info,file = file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_longGene_neuronGene_tarMeg3_numAS_spinalCord.xlsx"))
+#
+gene_info <- rio::import(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_longGene_neuronGene_tarMeg3_numAS_spinalCord.xlsx"))
+# gene_info$long_genes <- factor(gene_info$)
+to_plot <- gene_info
+to_plot$group <- factor(to_plot$group,levels = c("neuron_long","neuron_short","non-neuron_long","non-neuron_short"))
+to_plot$long_genes <- factor(to_plot$long_genes,levels = c("short","long"))
+to_plot$neuron_genes <- factor(to_plot$neuron_genes,levels = c("non-neuron","neuron"))
+to_plot$Meg3_targets <- factor(to_plot$Meg3_targets,levels = c("no","yes"))
+ggplot(to_plot, aes(x = long_genes, y = number_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene")+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()+
+  facet_grid(cols = vars(neuron_genes))
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_neuronGene_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_neuronGene_spinalCord.png"),dpi=300,device = "png")
+##
+## long genes
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$long_genes == "long"],
+                      gene_info$number_asEvent[gene_info$long_genes == "short"])
+to_plot <- gene_info
+to_plot$long_genes <- factor(to_plot$long_genes,levels = c("short","long"))
+ggplot(to_plot,aes(x=long_genes,y=number_asEvent))+
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene",title="Long Genes",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_spinalCord.png"),dpi=300,device = "png")
+##
+## neuron genes
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$neuron_genes == "neuron"],
+                      gene_info$number_asEvent[gene_info$neuron_genes == "non-neuron"])
+to_plot <- gene_info
+to_plot$neuron_genes <- factor(to_plot$neuron_genes,levels = c("non-neuron","neuron"))
+ggplot(to_plot,aes(x=neuron_genes,y=number_asEvent))+
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene",title="Neuronal Genes",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_neuronGene_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_neuronGene_spinalCord.png"),dpi=300,device = "png")
+##
+## Meg3 targets
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$Meg3_targets == "yes"],
+                      gene_info$number_asEvent[gene_info$Meg3_targets == "no"])
+to_plot <- gene_info
+to_plot$Meg3_targets <- factor(to_plot$Meg3_targets,levels = c("no","yes"))
+ggplot(to_plot,aes(x=Meg3_targets,y=number_asEvent))+
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene",title="Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_tarMeg3_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_tarMeg3_spinalCord.png"),dpi=300,device = "png")
+##
+## distance
+aggr <- aggregate(event_id ~ asType,data=as_dat[as_dat$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+#
+# All genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Overall")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# long genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$long_gene == "long",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Long Genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# neuron genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$neuron_GSE162610 == "yes",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Neuronal genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# long neuron genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$neuron_GSE162610 == "yes" & as_dat$long_gene == "long",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Long Neuronal Genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## END
+```
+
+## Results
+* Description
+  + Selection criteria: *abs(diff_IncLvl) >= 0.1* and *FDR < 0.25*
+  + Neuronal genes was obtained from mouse spinal cord single-cell dataset (**GSE162610**)
+  + Long genes: *gene loci >= 100,000 bps*
+  + Meg3 targets was derived from the Supplementary *Table S1*
+  
+* load data
+```{r res_load,include=TRUE,eval=FALSE,echo=TRUE}
+library(ggplot2)
+library(ggVennDiagram)
+library(ComplexHeatmap)
+#
+# base_dir <- "/Volumes/N517/Ji-Dung Luo/00_Meg3/mouse_spinal_cord/rMATS/"
+base_dir <- "/Volumes/JDLuo_2TB/01_Meg3/mouse_spinal_cord/rMATS/"
+res_dir <- file.path(base_dir,"resDat_rMATS")
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$diff_IncLvl) >= 0.1 & dat$FDR < 0.25),levels = c(0,1))];return(dat)})
+# asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(dat$FDR < 0.05),levels = c(0,1))];return(dat)})
+as_dat <- do.call(rbind,asEvent_list)
+```
+
+```{r res_load_proc,include=FALSE,eval=TRUE,echo=FALSE}
+library(ggplot2)
+library(ggVennDiagram)
+library(ComplexHeatmap)
+#
+# base_dir <- "/Volumes/N517/Ji-Dung Luo/00_Meg3/mouse_spinal_cord/rMATS/"
+base_dir <- "/Volumes/JDLuo_2TB/01_Meg3/mouse_spinal_cord/rMATS"
+res_dir <- file.path(base_dir,"resDat_rMATS")
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$diff_IncLvl) >= 0.1 & dat$FDR < 0.25),levels = c(0,1))];return(dat)})
+# asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(dat$FDR < 0.05),levels = c(0,1))];return(dat)})
+as_dat <- do.call(rbind,asEvent_list)
+```
+
+* Events in each AS type
+```{r volcano_proc,include=TRUE,eval=FALSE,echo=TRUE}
+to_plot <- as_dat
+aggr <- aggregate(event_id ~ asType,data=to_plot[to_plot$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+#
+ggplot(to_plot,aes(x=diff_IncLvl,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.25),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="diff_IncLevel",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+ggplot(to_plot,aes(x=diff_IncLvl,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.25),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="diff_IncLevel",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()+
+  facet_grid(cols=vars(asType))
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+to_plot <- aggr
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x="",y=event_id,fill=asType))+
+  geom_bar(stat="identity",width=1,color="white")+
+  coord_polar("y",start=0)+
+  theme_void()+
+  geom_text(aes(label = asType),position=position_stack(vjust=0.5))+
+  scale_fill_brewer(palette = "Set1")
+ggsave(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.png"),dpi = 300,device = "png")
+```
+
+```{r volcano_show,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+to_plot <- as_dat
+aggr <- aggregate(event_id ~ asType,data=to_plot[to_plot$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+#
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+message("Overall")
+knitr::include_graphics(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.png"))
+message("split by AS types")
+knitr::include_graphics(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.png"))
+message("pie chart")
+knitr::include_graphics(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.png"))
+message("AS Events of each AS type")
+DT::datatable(aggr)
+```
+
+* Number of events in different genes
+```{r ci95_asEvent_proc,include=TRUE,eval=FALSE,echo=TRUE}
+## Make summary data frame
+as_dat <- do.call(rbind,asEvent_list)
+gene_info <- dplyr::select(as_dat,gene_id,gene_symbol,long_gene,neuron_GSE162610,Meg3_targets)
+gene_info <- gene_info[!duplicated(gene_info$gene_id),]
+gene_info[["length"]] <- c("short","long")[factor(as.numeric(gene_info$long_gene == "long"),levels = c(0,1))]
+gene_info[["neuron"]] <- c("non-neuron","neuron")[factor(as.numeric(gene_info$neuron_GSE162610 == "yes"),levels = c(0,1))]
+#
+aggr <- aggregate(event_id ~ gene_id,dat=as_dat[as_dat$sig == "yes",],FUN=length)
+gene_info[["num_asEvent"]] <- aggr$event_id[match(gene_info$gene_id,aggr$gene_id)]
+gene_info$num_asEvent[is.na(gene_info$num_asEvent)] <- 0
+#
+gene_info$length <- factor(gene_info$length,levels = c("short","long"))
+gene_info$neuron <- factor(gene_info$neuron,levels=c("non-neuron","neuron"))
+gene_info[["group"]] <- paste0(gene_info$neuron,"_",gene_info$length)
+gene_info$group <- factor(gene_info$group,levels = c("neuron_long","neuron_short","non-neuron_long","non-neuron_short"))
+gene_info <- dplyr::select(gene_info,gene_id,gene_symbol,length,neuron,Meg3_targets,num_asEvent,group)
+names(gene_info) <- c("gene_id","gene_symbol","long_genes","neuron_genes","Meg3_targets","number_asEvent","group")
+aov <- aov(number_asEvent ~ group,data=gene_info)
+summary(aov)
+TukeyHSD(aov)
+rio::export(gene_info,file = file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_longGene_neuronGene_tarMeg3_numAS_spinalCord.xlsx"))
+##
+## Plot long genes
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$long_genes == "long"],
+                      gene_info$number_asEvent[gene_info$long_genes == "short"])
+to_plot <- gene_info
+to_plot$long_genes <- factor(to_plot$long_genes,levels = c("short","long"))
+ggplot(to_plot,aes(x=long_genes,y=number_asEvent))+
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene",title="Long Genes",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_spinalCord.png"),dpi=300,device = "png")
+##
+## Plot Neuronal genes
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$neuron_genes == "neuron"],
+                      gene_info$number_asEvent[gene_info$neuron_genes == "non-neuron"])
+to_plot <- gene_info
+to_plot$neuron_genes <- factor(to_plot$neuron_genes,levels = c("non-neuron","neuron"))
+ggplot(to_plot,aes(x=neuron_genes,y=number_asEvent))+
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene",title="Neuronal Genes",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_neuronGene_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_neuronGene_spinalCord.png"),dpi=300,device = "png")
+##
+## Plot Meg3 targets
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$Meg3_targets == "yes"],
+                      gene_info$number_asEvent[gene_info$Meg3_targets == "no"])
+to_plot <- gene_info
+to_plot$Meg3_targets <- factor(to_plot$Meg3_targets,levels = c("no","yes"))
+ggplot(to_plot,aes(x=Meg3_targets,y=number_asEvent))+
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene",title="Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_tarMeg3_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_tarMeg3_spinalCord.png"),dpi=300,device = "png")
+##
+## Plot long neuronal genes
+to_plot <- gene_info
+to_plot$group <- factor(to_plot$group,levels = c("neuron_long","neuron_short","non-neuron_long","non-neuron_short"))
+to_plot$long_genes <- factor(to_plot$long_genes,levels = c("short","long"))
+to_plot$neuron_genes <- factor(to_plot$neuron_genes,levels = c("non-neuron","neuron"))
+to_plot$Meg3_targets <- factor(to_plot$Meg3_targets,levels = c("no","yes"))
+ggplot(to_plot, aes(x = long_genes, y = number_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS events per gene")+
+  # labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()+
+  facet_grid(cols = vars(neuron_genes))
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_neuronGene_spinalCord.pdf"),dpi=300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_rMATS_longGene_neuronGene_spinalCord.png"),dpi=300,device = "png")
+##
+## END
+```
+
+```{r ci95_asEvent_press,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+gene_info <- rio::import(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_longGene_neuronGene_tarMeg3_numAS_spinalCord.xlsx"))
+aov <- aov(number_asEvent ~ group,data=gene_info)
+#
+message("long genes")
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$long_genes == "long"],
+                      gene_info$number_asEvent[gene_info$long_genes == "short"])
+knitr::include_graphics(file.path(res_dir,"CI95_asEvent_rMATS_longGene_spinalCord.png"))
+mw_res
+#
+message("neuronal genes")
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$neuron_genes == "neuron"],
+                      gene_info$number_asEvent[gene_info$neuron_genes == "non-neuron"])
+knitr::include_graphics(file.path(res_dir,"CI95_asEvent_rMATS_neuronGene_spinalCord.png"))
+mw_res
+#
+message("Meg3 targets")
+mw_res <- wilcox.test(gene_info$number_asEvent[gene_info$Meg3_targets == "yes"],
+                      gene_info$number_asEvent[gene_info$Meg3_targets == "no"])
+knitr::include_graphics(file.path(res_dir,"CI95_asEvent_rMATS_tarMeg3_spinalCord.png"))
+mw_res
+#
+message("long neuronal genes")
+knitr::include_graphics(file.path(res_dir,"CI95_asEvent_rMATS_longGene_neuronGene_spinalCord.png"))
+summary(aov)
+TukeyHSD(aov)
+```
+
+* Intersect long neuronal genes and Meg3 targets
+```{r longNeu_meg3,include=TRUE,eval=FALSE,echo=TRUE}
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$diff_IncLvl) >= 0.1 & dat$FDR < 0.25),levels = c(0,1))];return(dat)})
+# asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(dat$FDR < 0.05),levels = c(0,1))];return(dat)})
+as_dat <- do.call(rbind,asEvent_list)
+#
+asGe_list <- list("long_neuronal"=unique(as_dat$event_id[as_dat$sig == "yes" & as_dat$long_gene == "long" & as_dat$neuron_GSE162610 == "yes"]),
+                   "Meg3_targets"=unique(as_dat$event_id[as_dat$sig == "yes" & as_dat$Meg3_targets == "yes"]))
+ggVennDiagram(asGe_list)
+ggsave(file.path(res_dir,"venDiagram_asEvent_rMATS_longNeuron_tarMeg3_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"venDiagram_asEvent_rMATS_longNeuron_tarMeg3_mouse_spinalCord.png"),dpi = 300,device = "png")
+```
+
+```{r longNeu_meg3_pres,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$diff_IncLvl) >= 0.1 & dat$FDR < 0.25),levels = c(0,1))];return(dat)})
+# asEvent_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(dat$FDR < 0.05),levels = c(0,1))];return(dat)})
+as_dat <- do.call(rbind,asEvent_list)
+#
+asGe_list <- list("long_neuronal"=unique(as_dat$event_id[as_dat$sig == "yes" & as_dat$long_gene == "long" & as_dat$neuron_GSE162610 == "yes"]),
+                   "Meg3_targets"=unique(as_dat$event_id[as_dat$sig == "yes" & as_dat$Meg3_targets == "yes"]))
+#
+as_sel <- as_dat[as_dat$sig == "yes" & as_dat$long_gene == "long" & as_dat$neuron_GSE162610 == "yes" & as_dat$Meg3_targets == "yes",]
+aggr <- aggregate(event_id ~ gene_id,data=as_sel,FUN=length)
+names(aggr) <- c("gene_id","number_asEvent")
+aggr[["gene_symbol"]] <- as_dat$gene_symbol[match(aggr$gene_id,as_dat$gene_id)]
+aggr <- dplyr::select(aggr,gene_id,gene_symbol,number_asEvent)
+aggr <- aggr[order(-aggr$number_asEvent),]
+#
+message("Venn Diagram")
+knitr::include_graphics(file.path(res_dir,"venDiagram_asEvent_rMATS_longNeuron_tarMeg3_mouse_spinalCord.png"))
+#
+message("shared AS events")
+DT::datatable(as_sel)
+#
+message("Shared genes")
+DT::datatable(aggr)
+```
+
+* Distance to Peaks
+```{r dist2Peak_proc,include=TRUE,eval=FALSE,echo=TRUE}
+## distance
+aggr <- aggregate(event_id ~ asType,data=as_dat[as_dat$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+#
+# All genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Overall")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# long genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$long_gene == "long",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Long Genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# neuron genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$neuron_GSE162610 == "yes",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Neuronal genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# long neuron genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$neuron_GSE162610 == "yes" & as_dat$long_gene == "long",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Long Neuronal Genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+```
+
+```{r dist2Peak_show,include=TRUE,eval=TRUE,echo=FALSE,fig.align="center",out.width="100%"}
+message("overall")
+knitr::include_graphics(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_all_mouse_spinalCord.png"))
+#
+message("long genes")
+knitr::include_graphics(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_mouse_spinalCord.png"))
+#
+message("neuronal genes")
+knitr::include_graphics(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_neuronGene_mouse_spinalCord.png"))
+#
+message("long neuronal genes")
+knitr::include_graphics(file.path(res_dir,"boxPlot_dist2Peak_rMATS_asType_longGene_neuronGene_mouse_spinalCord.png"))
+```
+
+
+
+```{r dataProc_stat_lagacy,include=FALSE,eval=FALSE,echo=FALSE}
+## Load environment
+library(ggplot2)
+library(ggVennDiagram)
+library(ComplexHeatmap)
+#
+# base_dir <- "/Volumes/N517/Ji-Dung Luo/00_Meg3/mouse_spinal_cord/rMATS/"
+base_dir <- "/Volumes/JDLuo_2TB/01_Meg3/mouse_spinal_cord/rMATS/"
+res_dir <- file.path(base_dir,"resDat_rMATS")
+asEvent_list <- rio::import_list(file.path(res_dir,"resDat_asEvent_rMATS_geneInfo_dist2Peak.xlsx"))
+##
+## Make volcano plot
+toPlot_list <- lapply(asEvent_list,function(dat){dat <- dplyr::select(dat,event_id,gene_id,gene_symbol,diff_IncLvl,FDR,asType)})
+to_plot <- do.call(rbind,toPlot_list)
+to_plot[["sig"]] <- c("no","yes")[factor(as.numeric(abs(to_plot$diff_IncLvl) >= 0.1 & to_plot$FDR < 0.05),levels = c(0,1))]
+to_plot$sig <- factor(to_plot$sig,levels = c("no","yes"))
+#
+# order by number of as events
+aggr <- aggregate(event_id ~ asType,data=to_plot[to_plot$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+#
+ggplot(to_plot,aes(x=diff_IncLvl,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.05),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="diff_IncLevel",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+ggplot(to_plot,aes(x=diff_IncLvl,y=-log10(FDR),color=sig))+geom_point()+
+  geom_hline(yintercept = -log10(0.05),linetype="dashed",color="grey25")+
+  geom_vline(xintercept = 0.1,linetype="dashed",color="grey25")+
+  geom_vline(xintercept = -0.1,linetype="dashed",color="grey25")+
+  scale_color_manual(values = c("grey","black"))+
+  labs(x="diff_IncLevel",y="-log10_FDR",color="significant",title = "alternative splicing")+
+  theme_classic()+
+  facet_grid(cols=vars(asType))
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"plotVolcano_asEvent_rMATS_splitType_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## Make pie chart
+to_plot <- aggr
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x="",y=event_id,fill=asType))+
+  geom_bar(stat="identity",width=1,color="white")+
+  coord_polar("y",start=0)+
+  theme_void()+
+  geom_text(aes(label = asType),position=position_stack(vjust=0.5))+
+  scale_fill_brewer(palette = "Set1")
+ggsave(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"pieChart_asEvent_rMATS_asType_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## as events in different categories
+as_list <- lapply(asEvent_list,function(dat){dat[["sig"]] <- c("no","yes")[factor(as.numeric(abs(dat$diff_IncLvl) >= 0.1 & dat$FDR < 0.05),levels = c(0,1))];return(dat)})
+as_dat <- do.call(rbind,as_list)
+toPlot_list <- list()
+#
+# Meg3
+tbl <- table(as_dat$sig,as_dat$Meg3_targets == "yes")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "Meg3_target"
+toPlot_list[["Meg3_target"]] <- tbl_dat
+#
+# long genes
+tbl <- table(as_dat$sig,as_dat$long_gene == "long")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "long_gene"
+toPlot_list[["long_gene"]] <- tbl_dat
+#
+# neuron
+tbl <- table(as_dat$sig,as_dat$neuron_GSE162610 == "yes")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "neuronal_gene"
+toPlot_list[["neuronal_gene"]] <- tbl_dat
+#
+# long neuronal
+tbl <- table(as_dat$sig,as_dat$neuron_GSE162610 == "yes" & as_dat$long_gene == "yes")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "long_neuronal"
+toPlot_list[["long_neuronal"]] <- tbl_dat
+#
+# long Meg3
+tbl <- table(as_dat$sig,as_dat$Meg3_targets == "yes" & as_dat$long_gene == "yes")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "long_Meg3"
+toPlot_list[["long_Meg3"]] <- tbl_dat
+#
+# neuron Meg3
+tbl <- table(as_dat$sig,as_dat$Meg3_targets == "yes" & as_dat$neuron_GSE162610 == "yes")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "neuronal_Meg3"
+toPlot_list[["neuronal_Meg3"]] <- tbl_dat
+#
+# long neuron Meg3
+tbl <- table(as_dat$sig,as_dat$Meg3_targets == "yes" & as_dat$neuron_GSE162610 == "yes" & as_dat$long_gene == "long")
+to <- colSums(tbl)
+tbl_dat <- as.data.frame(tbl)
+tbl_dat[["to"]] <- to[match(tbl_dat$Var2,names(to))]
+tbl_dat[["prop"]] <- tbl_dat$Freq / tbl_dat$to
+names(tbl_dat) <- c("sig","dec","count","total","proportion")
+tbl_dat[["cat"]] <- "long_neuronal_Meg3"
+toPlot_list[["long_neuronal_Meg3"]] <- tbl_dat
+#
+to_plot <- do.call(rbind,toPlot_list)
+ggplot(to_plot[to_plot$sig == "yes",],aes(x=dec,y=proportion,fill=cat))+geom_bar(stat="identity")+
+  labs(x="",y="Proportion of AS events")+
+  theme_classic()+
+  facet_grid(cols=vars(cat))
+ggsave(file.path(res_dir,"barPlot_asEvent_context_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"barPlot_asEvent_context_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+context <- c("long_gene","neuronal_gene","long_neuronal_Meg3")
+toPlot_list2 <- toPlot_list[context]
+to_plot <- do.call(rbind,toPlot_list2)
+ggplot(to_plot[to_plot$sig == "yes",],aes(x=dec,y=proportion,fill=cat))+geom_bar(stat="identity")+
+  labs(x="",y="Proportion of AS events")+
+  theme_classic()+
+  facet_grid(cols=vars(cat))
+ggsave(file.path(res_dir,"barPlot_asEvent_contextSel_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"barPlot_asEvent_contextSel_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## Number of AS events
+# Prepare gene info
+as_dat <- do.call(rbind,as_list)
+gene_info <- dplyr::select(as_dat,event_id,gene_id,gene_symbol,long_gene,Meg3_targets,neuron_GSE162610)
+gene_info <- gene_info[!duplicated(gene_info$gene_id),]
+aggr <- aggregate(event_id ~ gene_id,data=as_dat[as_dat$sig == "yes",],FUN=length)
+gene_info[["num_asEvent"]] <- aggr$event_id[match(gene_info$gene_id,aggr$gene_id)]
+gene_info$num_asEvent[is.na(gene_info$num_asEvent)] <- 0
+to_plot <- gene_info
+#
+# Meg3 targets
+to_plot[["cat"]] <- to_plot$Meg3_targets == "yes"
+ggplot(to_plot,aes(x=cat,y=num_asEvent))+
+  # geom_jitter(width=0.2)+
+  geom_violin()+
+  labs(x="",y="AS_events_per_gene",title="Meg3_targets")+
+  theme_classic()
+ggsave(file.path(res_dir,"violinPlot_asEvent_perGene_tarMeg3_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"violinPlot_asEvent_perGene_tarMeg3_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# Long genes
+to_plot[["cat"]] <- to_plot$long_gene == "long"
+cat1 <- to_plot$num_asEvent[to_plot$cat == "TRUE"]
+cat2 <- to_plot$num_asEvent[to_plot$cat == "FALSE"]
+mw_res <- wilcox.test(cat1,cat2)
+ggplot(to_plot, aes(x = cat, y = num_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS Events per Gene",title="long gene",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_longGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_longGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# Meg3 targets
+to_plot[["cat"]] <- to_plot$Meg3_targets == "yes"
+cat1 <- to_plot$num_asEvent[to_plot$cat == "TRUE"]
+cat2 <- to_plot$num_asEvent[to_plot$cat == "FALSE"]
+mw_res <- wilcox.test(cat1,cat2)
+ggplot(to_plot, aes(x = cat, y = num_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS Events per Gene",title="Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_tarMeg3_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_tarMeg3_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# Neuronal genes
+to_plot[["cat"]] <- to_plot$neuron_GSE162610 == "yes"
+cat1 <- to_plot$num_asEvent[to_plot$cat == "TRUE"]
+cat2 <- to_plot$num_asEvent[to_plot$cat == "FALSE"]
+mw_res <- wilcox.test(cat1,cat2)
+ggplot(to_plot, aes(x = cat, y = num_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS Events per Gene",title="Neuronal genes",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# Neuronal genes and Meg3 targets
+to_plot[["cat"]] <- to_plot$neuron_GSE162610 == "yes" & to_plot$Meg3_targets == "yes"
+cat1 <- to_plot$num_asEvent[to_plot$cat == "TRUE"]
+cat2 <- to_plot$num_asEvent[to_plot$cat == "FALSE"]
+mw_res <- wilcox.test(cat1,cat2)
+ggplot(to_plot, aes(x = cat, y = num_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS Events per Gene",title="Neuronal genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_tarMeg3_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_tarMeg3_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# Neuronal genes and long genes
+to_plot[["cat"]] <- to_plot$neuron_GSE162610 == "yes" & to_plot$long_gene == "long"
+cat1 <- to_plot$num_asEvent[to_plot$cat == "TRUE"]
+cat2 <- to_plot$num_asEvent[to_plot$cat == "FALSE"]
+mw_res <- wilcox.test(cat1,cat2)
+ggplot(to_plot, aes(x = cat, y = num_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_longGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_longGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# Neuronal genes and long genes and Meg3 targets
+to_plot[["cat"]] <- to_plot$neuron_GSE162610 == "yes" & to_plot$long_gene == "long" & to_plot$Meg3_targets == "yes"
+cat1 <- to_plot$num_asEvent[to_plot$cat == "TRUE"]
+cat2 <- to_plot$num_asEvent[to_plot$cat == "FALSE"]
+mw_res <- wilcox.test(cat1,cat2)
+ggplot(to_plot, aes(x = cat, y = num_asEvent)) +
+  stat_summary(geom = "point", fun = mean) +
+  stat_summary(geom = "errorbar", fun.data = mean_cl_normal, width = 0.2)+
+  labs(x="",y="AS Events per Gene",title="Neuronal genes and long genes and Meg3 targets",subtitle = paste0("p-value: ",round(mw_res$p.value[1],3)))+
+  theme_classic()
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_longGene_tarMeg3_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"CI95_asEvent_perGene_neuronGene_longGene_tarMeg3_mouse_spinalCord.png"),dpi = 300,device = "png")
+##
+## distance
+aggr <- aggregate(event_id ~ asType,data=as_dat[as_dat$sig == "yes",],FUN=length)
+aggr <- aggr[order(-aggr$event_id),]
+as_ord <- aggr$asType
+#
+# All genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Overall")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_all_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_all_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# long genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$long_gene == "long",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Long Genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_longGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_longGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# neuron genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$neuron_GSE162610 == "yes",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Neuronal genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+#
+# long neuron genes
+dat <- as_dat
+dat <- as_dat[as_dat$sig == "yes" & as_dat$neuron_GSE162610 == "yes" & as_dat$long_gene == "long",]
+# dat[["cat"]] <- dat$long_gene=="long"
+toPlot_list <- list()
+res <- dplyr::select(dat,event_id,asType,dist_to_upstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Upstream"
+toPlot_list[["upstream"]] <- res
+res <- dplyr::select(dat,event_id,asType,dist_to_dnstream_peak)
+names(res) <- c("envent_id","asType","distance")
+res[["source"]] <- "Downstream"
+toPlot_list[["Downstream"]] <- res
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$source <- factor(to_plot$source,levels = c("Upstream","Downstream"))
+to_plot$asType <- factor(to_plot$asType,levels = as_ord)
+ggplot(to_plot,aes(x=asType,y=distance,fill=asType))+geom_boxplot()+
+  labs(x="",y="distance to nascent Peaks",title="Long Neuronal Genes")+
+  scale_y_continuous(trans="log10")+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))+
+  facet_grid(cols=vars(source))
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_longGene_neuronGene_mouse_spinalCord.pdf"),dpi = 300,device = "pdf")
+ggsave(file.path(res_dir,"boxPlot_dist2Peak_asType_longGene_neuronGene_mouse_spinalCord.png"),dpi = 300,device = "png")
+```
+
+## Sessions
+```{r session,include=TRUE,eval=TRUE,echo=FALSE}
+sessionInfo()
+```
+
+The Jun-An Chen Lab, Institute of Molecular Biology, Academia Sinica, Taiwan

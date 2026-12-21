@@ -1,0 +1,81 @@
+---
+title: "Meg3 targets are enriched in long-neuronal genes with alternative splicing"
+author: "JDLuo"
+date: "2026-08-13"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+## Load Environment
+```{r load_env,include=TRUE,eval=FALSE,echo=TRUE}
+library(ggplot2)
+library(ggVennDiagram)
+library(ComplexHeatmap)
+```
+
+## Description
+* This is the code for Fig6J in the main manuscript
+* Purpose
+  + To Identify the Meg3-targeted geens with alternative splicing
+  + To compare the proportion of Meg3-targeted genes in long-neuronal genes and other gene categories
+
+## Meg3 targets in different gene categories
+* load data
+```{r load_meg3_targets,include=TRUE,eval=FALSE,echo=TRUE}
+tar_file <- "/path/to/resDat_asEVent_rMATS_selSig_geneInfo_dist2Peak.xlsx"
+res_dat <- rio::import(tar_file,which="gene_level")
+```
+
+* aggregate by categories
+```{r meg3_cat,include=TRUE,eval=FALSE,echo=TRUE}
+dat <- res_dat[res_dat$number_asEvent != 0,]
+aggr <- aggregate(number_asEvent ~ group + Meg3_targets,data=dat,FUN=sum)
+aggr2 <- aggregate(number_asEvent ~ group,data=dat,FUN=sum)
+aggr[["total"]] <- aggr2$number_asEvent[match(aggr$group,aggr2$group)]
+aggr[["proportion"]] <- aggr$number_asEvent / aggr$total
+```
+
+* compare long-neuronal genes with other categories
+```{r comp_long_neuronal,include=TRUE,eval=FALSE,echo=TRUE}
+grp1 <- "neuron_long"
+grp2 <- "others"
+grp1_Meg3=aggr$number_asEvent[aggr$group == grp1 & aggr$Meg3_targets == "yes"]
+grp2_Meg3=sum(aggr$number_asEvent[aggr$group != grp1 & aggr$Meg3_targets == "yes"])
+grp1_nonMeg3=aggr$number_asEvent[aggr$group == grp1 & aggr$Meg3_targets == "no"]
+grp2_nonMeg3=sum(aggr$number_asEvent[aggr$group != grp1 & aggr$Meg3_targets == "no"])
+mat <- matrix(c(grp1_Meg3,grp1_nonMeg3,grp2_Meg3,grp2_nonMeg3),ncol = 2,nrow = 2)
+chi_res <- chisq.test(mat)
+res <- data.frame(group1=grp1,
+                  group2=grp2,
+                  perGrp1_Meg3=grp1_Meg3/(grp1_Meg3 + grp1_nonMeg3),
+                  perGrp2_Meg3=grp2_Meg3/(grp2_Meg3 + grp2_nonMeg3),
+                  pValue=chi_res$p.value[1],
+                  stringsAsFactors = FALSE)
+res[["enrich_score"]] <- res$perGrp1_Meg3 / res$perGrp2_Meg3
+```
+
+* Make plot
+```{r plot_prop,include=TRUE,eval=FALSE,echo=TRUE}
+to_plot <- data.frame(group=c(res$group1,res$group2),
+                      proportion=c(res$perGrp1_Meg3,res$perGrp2_Meg3),
+                      stringsAsFactors = FALSE)
+to_plot$group <- factor(to_plot$group,levels = c("others","neuron_long"))
+#
+enrich_score <- round(res$enrich_score[1],3)
+pv <- format(res$pValue[1],scientific = TRUE,digits = 3)
+#
+ggplot(to_plot,aes(x=group,y=proportion,fill=group)) + geom_bar(stat="identity") +
+  scale_fill_manual(values = c("grey50","grey25")) +
+  labs(x="",y="Proportion of Meg3 targets",subtitle=paste0("enrich score: ", enrich_score, "(p-value=", pv,")")) +
+  theme_classic()
+```
+
+## Sessions
+```{r session,include=TRUE,eval=TRUE,echo=FALSE}
+sessionInfo()
+```
+
+The Jun-An Chen Lab, Institute of Molecular Biology, Academia Sinica, Taiwan

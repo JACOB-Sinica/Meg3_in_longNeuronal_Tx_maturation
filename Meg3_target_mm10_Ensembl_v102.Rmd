@@ -1,0 +1,408 @@
+---
+title: "Charactericstics of Meg3-MN1 targeted genes"
+author: "JDLuo"
+date: "2026-08-12"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+## Parse GTF from mm10 Ensembl (v102)
+Extract information in genes, transcripts, and exon level from GTF file, *Mus_musculus.GRCm38.102.gtf.gz*.
+```{r parse_gtf,include=TRUE,eval=FALSE,echo=TRUE}
+library(GenomicRanges)
+library(GenomicFeatures)
+library(rtracklayer)
+#
+gtf_file <- "Mus_musculus.GRCm38.102.gtf.gz"
+gr <- rtracklayer::import(gtf_file,format="GTF")
+seqlevelsStyle(gr) <- "UCSC"
+gr_gene <- gr[gr$type == "gene"]
+gr_tx <- gr[gr$type == "transcript"]
+gr_exon <- gr[gr$type == "exon"]
+#
+# gene level
+ge_dat <- data.frame(gene_id=gr_gene$gene_id,
+                     gene_symbol=gr_gene$gene_name,
+                     chr=seqnames(gr_gene),
+                     start=start(gr_gene),
+                     end=end(gr_gene),
+                     strand=strand(gr_gene),
+                     gene_length=width(gr_gene),
+                     stringsAsFactors = FALSE)
+#
+# transcript level
+tx_dat <- data.frame(tx_id=gr_tx$transcript_id,
+                     gene_id=gr_tx$gene_id,
+                     chr=seqnames(gr_tx),
+                     start=start(gr_tx),
+                     end=end(gr_tx),
+                     strand=strand(gr_tx),
+                     tx_length=width(gr_tx),
+                     stringsAsFactors = FALSE)
+#
+# transcript level
+exon_dat <- data.frame(exon_id=gr_exon$transcript_id,
+                      gene_id=gr_exon$gene_id,
+                      chr=seqnames(gr_exon),
+                      start=start(gr_exon),
+                      end=end(gr_exon),
+                      strand=strand(gr_exon),
+                      tx_length=width(gr_exon),
+                      stringsAsFactors = FALSE)
+#
+# Count transcripts and exons per gene
+aggr_tx <- aggregate(tx_id ~ gene_id,data=tx_dat,FUN=length)
+aggr_exon <- aggregate(exon_id ~ gene_id,data=exon_dat,FUN=length)
+#
+# integrate data together
+anno_dat <- ge_dat
+anno_dat[["num_tx"]] <- aggr_tx$tx_id[match(anno_dat$gene_id,aggr_tx$gene_id)]
+anno_dat[["num_exon"]] <- aggr_exon$exon_id[match(anno_dat$gene_id,aggr_exon$gene_id)]
+anno_dat[["exon_perTX"]] <- anno_dat$num_exon / anno_dat$num_tx
+anno_dat[["Meg3_targets"]] <- c("no","yes")[factor(as.numeric(anno_dat$gene_id %in% tar_meg3$ENSEMBL),levels = c(0,1))]
+anno_dat[["long_gene"]] <- c("regular","long")[factor(as.numeric(anno_dat$gene_length >= 100000),levels = c(0,1))]
+#
+# save file
+rio::export(list("gene_lvl"=ge_dat,"transcript_lvl"=tx_dat,"exon_lvl"=exon_dat,"annotation"=anno_dat),
+            file = "/Path/to/annotation_mm10_ensembl_v102.xlsx")
+```
+
+## Extract neuronal genes from GSE162610
+```{r ext_neuron_gene,include=TRUE,eval=FALSE,echo=TRUE}
+library(Seurat)
+mtx <- Read10X("/Volumes/N517/4_design_Xenium_spinalCord/GSE162610/MEX/")
+seu <- CreateSeuratObject(mtx)
+meta_dat <- read.delim("/Volumes/N517/4_design_Xenium_spinalCord/GSE162610/cellType_annotation.csv",sep=",",stringsAsFactors = FALSE)
+seu[["cellType"]] <- meta_dat$Annotation[match(Cells(seu),meta_dat$Barcode)]
+#
+# Process Seurat object
+set.seed(1001)
+seu <- NormalizeData(seu,
+                     normalization.method = "LogNormalize",
+                     scale.factor = 10000)
+seu <- FindVariableFeatures(seu,
+                            selection.method = "vst",
+                            nfeatures = 3000)
+seu <- ScaleData(seu)
+seu <- RunPCA(seu,npcs = 50)
+ElbowPlot(seu,ndims = 50)
+seu <- FindNeighbors(seu,dims = 1:20,reduction = "pca")
+seu <- RunUMAP(seu,dims = 1:20,reduction = "pca")
+seu <- FindClusters(seu,resolution = 0.5)
+#
+# Identify cell type-specific marker genes
+Idents(seu) <- "cellType"
+res <- FindAllMarkers(seu)
+res_dat <- dplyr::select(res,gene,avg_log2FC,p_val,p_val_adj,pct.1,pct.2,cluster)
+names(res_dat) <- c("gene_symbol","log2FC","pVal","padj","pct.1","pct.2","cellType")
+#
+deg_list <- list("markerGenes_all"=res_dat)
+cell_types <- unique(seu$cellType)
+for(k in 1:length(cell_types)){
+  ct <- cell_types[k]
+  dat <- res_dat[res_dat$cellType == ct & res_dat$log2FC >= 0.585 & res_dat$padj < 0.05,]
+  deg_list[[ct]] <- dat}
+rio::export(deg_list,file="/Path/to/markGene_byCellType_GSE162610_spinalCord.xlsx")
+```
+
+## Calculate the distance between genes
+```{r dist_gene,include=TRUE,eval=FALSE,echo=TRUE}
+library(BiocParallel)
+param <- MulticoreParam(workers = 10)
+#
+gene_id <- gr_gene$gene_id
+dist_list <- bplapply(gene_id,function(ge,gr_gene){
+  chr <- seqnames(gr_gene[gr_gene$gene_id == ge])
+  start <- start(gr_gene[gr_gene$gene_id == ge])
+  end <- end(gr_gene[gr_gene$gene_id == ge])
+  strand <- as.character(strand(gr_gene[gr_gene$gene_id == ge]))
+  #
+  gr2 <- gr_gene[gr_gene$gene_id != ge & seqnames(gr_gene) == chr]
+  #
+  if(strand == "+"){
+    dist_up <- start - end(gr2[start > end(gr2)])
+    dist_dn <- start(gr2[start(gr2) > end]) - end
+  }else{
+    dist_up <- start(gr2[start(gr2) > end]) - end
+    dist_dn <- start - end(gr2[start > end(gr2)])
+  }
+  #
+  dist_up <- dist_up[!is.na(dist_up)]
+  dist_dn <- dist_dn[!is.na(dist_dn)]
+  if(length(dist_up) == 0){min_distUP <- NA}else{min_distUP <- min(dist_up)}
+  if(length(dist_dn) == 0){min_distDN <- NA}else{min_distDN <- min(dist_dn)}
+  if(is.na(min_distUP) & is.na(min_distDN)){dist_avg <- NA}else{dist_avg <- mean(c(min_distUP,min_distDN),na.rm=TRUE)}
+  #
+  res <- data.frame(gene_id=ge,dist_up=min_distUP,dist_dn=min_distDN,dist_avg=dist_avg,stringsAsFactors = FALSE)
+  return(res)
+},gr_gene,BPPARAM = param)
+#
+dist_dat <- do.call(rbind,dist_list)
+```
+
+## Add intergenic distance and neuronal genes
+```{r annodate_info,include=TRUE,eval=FALSE,echo=TRUE}
+anno_dat <- rio::import("/Path/to/annotation_mm10_ensembl_v102.xlsx",which="annotation")
+deg_list <- rio::import_list("/Path/to/markGene_byCellType_GSE162610_spinalCord.xlsx")
+#
+anno_dat[["neuron_GSE162610"]] <- c("no","yes")[factor(as.numeric(anno_dat$gene_symbol %in% deg_list$Neuron$gene_symbol),levels=c(0,1))]
+anno_dat[["dist_to_upstream"]] <- dist_dat$dist_up[match(anno_dat$gene_id,dist_dat$gene_id)]
+anno_dat[["dist_to_downstream"]] <- dist_dat$dist_dn[match(anno_dat$gene_id,dist_dat$gene_id)]
+anno_dat[["avg_dist"]] <- dist_dat$dist_avg[match(anno_dat$gene_id,dist_dat$gene_id)]
+#
+anno_dat <- anno_dat[grepl(anno_dat$chr,pattern="chr"),]
+#
+rio::export(anno_dat,file="/path/to/geneInfo_mm10_ensembl_v102_Meg3_targets_longGene_neuronal.xlsx")
+```
+
+## For plotting
+* The figure 1H in the manuscript were performed by Prism
+* gene length
+```{r toPlot_geneLength,include=TRUE,eval=FALSE,echo=TRUE}
+anno_dat <- rio::import("/path/to/geneInfo_mm10_ensembl_v102_Meg3_targets_longGene_neuronal.xlsx")
+#
+dat <- dplyr::select(anno_dat,gene_id,gene_length,Meg3_targets)
+toPlot_list <- list("all"=dat)
+toPlot_list[["non_Meg3"]] <- dat[dat$Meg3_targets == "no",]
+toPlot_list[["Meg3"]] <- dat[dat$Meg3_targets == "yes",]
+toPlot_list <- lapply(names(toPlot_list),function(id,toPlot_list){dat <- toPlot_list[[id]];dat[["category"]] <- id;return(dat)},toPlot_list)
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$category <- factor(to_plot$category,levels = c("all","non_Meg3","Meg3"))
+#
+ggplot(to_plot,aes(x=category,y=gene_length,fill=category))+geom_boxplot()+
+  # geom_hline(yintercept = 100000)+
+  scale_y_continuous(trans="log10")+
+  scale_fill_manual(values = c("white","white","grey"))+
+  labs(x="",y="gene length",fill="")+
+  theme_classic()
+```
+
+* exons per transcript
+```{r toPlot_exonTX,include=TRUE,eval=FALSE,echo=TRUE}
+dat <- dplyr::select(anno_dat,gene_id,exon_perTX,Meg3_targets)
+toPlot_list <- list("all"=dat)
+toPlot_list[["non_Meg3"]] <- dat[dat$Meg3_targets == "no",]
+toPlot_list[["Meg3"]] <- dat[dat$Meg3_targets == "yes",]
+toPlot_list <- lapply(names(toPlot_list),function(id,toPlot_list){dat <- toPlot_list[[id]];dat[["category"]] <- id;return(dat)},toPlot_list)
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$category <- factor(to_plot$category,levels = c("all","non_Meg3","Meg3"))
+#
+ggplot(to_plot,aes(x=category,y=exon_perTX,fill=category))+geom_boxplot()+
+  # geom_hline(yintercept = 100000)+
+  # scale_y_continuous(trans="log10")+
+  scale_fill_manual(values = c("white","white","grey"))+
+  labs(x="",y="gene length",fill="")+
+  theme_classic()
+```
+
+* intergenic distance
+```{r toPlot_dist,include=TRUE,eval=FALSE,echo=TRUE}
+dat <- dplyr::select(anno_dat,gene_id,avg_dist,Meg3_targets)
+toPlot_list <- list("all"=dat)
+toPlot_list[["non_Meg3"]] <- dat[dat$Meg3_targets == "no",]
+toPlot_list[["Meg3"]] <- dat[dat$Meg3_targets == "yes",]
+toPlot_list <- lapply(names(toPlot_list),function(id,toPlot_list){dat <- toPlot_list[[id]];dat[["category"]] <- id;return(dat)},toPlot_list)
+to_plot <- do.call(rbind,toPlot_list)
+to_plot$category <- factor(to_plot$category,levels = c("all","non_Meg3","Meg3"))
+#
+ggplot(to_plot,aes(x=category,y=avg_dist,fill=category))+geom_boxplot()+
+  # geom_hline(yintercept = 100000)+
+  scale_y_continuous(trans="log10")+
+  scale_fill_manual(values = c("white","white","grey"))+
+  labs(x="",y="gene length",fill="")+
+  theme_classic()
+```
+
+## Gene length with permuted background
+* Make dummy fragments
+```{r perBG,include=TRUE,eval=FALSE,echo=TRUE}
+## Test codes for scattering genome
+tar_size <- 500
+perm_num <- 10000
+set.seed(1001)
+#
+txdb <- TxDb.Mmusculus.UCSC.mm10.knownGene
+chr_leng <- seqlengths(txdb)
+chr_leng <- chr_leng[names(chr_leng) %in% paste0("chr",c(1:19,"X","Y"))]
+#
+frag_byChr <- lapply(names(chr_leng),function(chr,chr_leng,bin_size=500,bin_num=1000){
+  leng <- chr_leng[chr]
+  max_site <- leng - bin_size
+  #
+  rand <- sample(1:max_site,bin_num,replace = TRUE)
+  rand <- unique(rand)
+  #
+  dat <- data.frame(
+    # seg_id=paste0(chr,":",rand,"-",rand+500),
+                    chromosome=chr,
+                    start=rand,end=rand+500,
+                    strand="+",
+                    stringsAsFactors = FALSE)
+  #
+  gr <- makeGRangesFromDataFrame(dat)
+  names(gr) <- paste0(chr,":",rand,"-",rand+bin_size)
+  gr$seg_id <- paste0(chr,":",rand,"-",rand+bin_size)
+  return(gr)},chr_leng,bin_size=tar_size,bin_num=perm_num)
+names(frag_byChr) <- names(chr_leng)
+##
+## batch process for all chromosome
+tarGe_list <- lapply(frag_byChr,function(gr_que,gene_loci){
+  match_gr <- findOverlaps(gr_que,gene_loci)
+  matGR_dat <- as.data.frame(match_gr)
+  gr_que$inGe_idx <- NA
+  gr_que$inGe_idx[matGR_dat$queryHits] <- matGR_dat$subjectHits
+  gr_que$upGe_idx <- follow(gr_que,gene_loci)
+  gr_que$dnGe_idx <- precede(gr_que,gene_loci)
+  #
+  gr_dat <- as.data.frame(gr_que)
+  gr_dat$inGe_id <- gene_dat$gene_id[gr_dat$inGe_idx]
+  gr_dat$inGe_name <- gene_dat$gene_name[gr_dat$inGe_idx]
+  gr_dat$inGe_length <- gene_dat$width[gr_dat$inGe_idx]
+  gr_dat$inGe_dist <- 0
+  gr_dat$upGe_id <- gene_dat$gene_id[gr_dat$upGe_idx]
+  gr_dat$upGe_name <- gene_dat$gene_name[gr_dat$upGe_idx]
+  gr_dat$upGe_length <- gene_dat$width[gr_dat$upGe_idx]
+  gr_dat$upGe_dist <- gr_dat$start - gene_dat$end[gr_dat$upGe_idx]
+  gr_dat$dnGe_id <- gene_dat$gene_id[gr_dat$dnGe_idx]
+  gr_dat$dnGe_name <- gene_dat$gene_name[gr_dat$dnGe_idx]
+  gr_dat$dnGe_length <- gene_dat$width[gr_dat$dnGe_idx]
+  gr_dat$dnGe_dist <- gene_dat$end[gr_dat$dnGe_idx] - gr_dat$end
+  #
+  res <- c()
+  for(k in 1:length(gr_dat$seqnames)){
+    if(!is.na(gr_dat$inGe_idx[k])){
+      res[k] <- gr_dat$inGe_idx[k]
+    }else if(!is.na(gr_dat$dnGe_idx[k]) & is.na(gr_dat$upGe_idx[k])){
+      res[k] <- gr_dat$dnGe_idx[k]
+    }else if(is.na(gr_dat$dnGe_idx[k]) & !is.na(gr_dat$upGe_idx[k])){
+      res[k] <- gr_dat$upGe_idx[k]
+    }else if(gr_dat$dnGe_dist[k] < gr_dat$upGe_dist[k]){
+      res[k] <- gr_dat$dnGe_idx[k]
+    }else if(gr_dat$dnGe_dist[k] >= gr_dat$upGe_dist[k]){
+      res[k] <- gr_dat$upGe_idx[k]
+    }else{
+      res[k] <- NA}}
+  gr_dat$tar_idx <- res
+  #
+  dist <- c()
+  for(k in 1:length(gr_dat$seqnames)){
+    if(!is.na(gr_dat$inGe_idx[k])){
+      dist[k] <- 0
+    }else if(!is.na(gr_dat$dnGe_idx[k]) & is.na(gr_dat$upGe_idx[k])){
+      dist[k] <- gr_dat$dnGe_dist[k]
+    }else if(is.na(gr_dat$dnGe_idx[k]) & !is.na(gr_dat$upGe_idx[k])){
+      dist[k] <- gr_dat$upGe_dist[k]
+    }else if(gr_dat$dnGe_dist[k] < gr_dat$upGe_dist[k]){
+      dist[k] <- gr_dat$dnGe_dist[k]
+    }else if(gr_dat$dnGe_dist[k] >= gr_dat$upGe_dist[k]){
+      dist[k] <- gr_dat$upGe_dist[k]
+    }else{
+      dist[k] <- NA}}
+  gr_dat$tar_dist <- dist
+  #
+  gr_dat$tar_ensID <- gene_dat$gene_id[gr_dat$tar_idx]
+  gr_dat$tar_geneID <- gene_dat$gene_id[gr_dat$tar_idx]
+  gr_dat$tar_gene <- gene_dat$gene_name[gr_dat$tar_idx]
+  gr_dat$tar_geneLeng <- gene_dat$width[gr_dat$tar_idx]
+  return(gr_dat)},gene_loci)
+# lapply(tarGe_list,function(x){summary(x$tarGe_length)})
+rio::export(tarGe_list,file.path(res_dir,"dummyFrag_tarGene_length_byChr.xlsx"))
+```
+
+* Estimate the distance form fragments to nascent genes
+```{r dummy_dist,include=TRUE,eval=FALSE,echo=TRUE}
+## Process dummy fragments
+tarGe_list <- rio::import_list("dummyFrag_tarGene_length_byChr.xlsx")
+tarGe_dat <- do.call(rbind,tarGe_list)
+dat_byQue <- tarGe_dat
+dat_bgQue$tar_exon_perTx <- dat_exonTx$exon_per_tx[match(dat_bgQue$tar_ensID,dat_exonTx$gene_id)]
+dat_bgQue$near_ensID <- dat_ensDB$near_ensID[match(dat_bgQue$tar_ensID,dat_ensDB$gene_id)]
+dat_bgQue$near_geneID <- dat_ensDB$near_geneID[match(dat_bgQue$tar_ensID,dat_ensDB$gene_id)]
+dat_bgQue$near_gene <- dat_ensDB$near_gene[match(dat_bgQue$tar_ensID,dat_ensDB$gene_id)]
+dat_bgQue$near_geneLeng <- dat_ensDB$near_geneLeng[match(dat_bgQue$tar_ensID,dat_ensDB$gene_id)]
+dat_bgQue$near_dist <- dat_ensDB$near_dist[match(dat_bgQue$tar_ensID,dat_ensDB$gene_id)]
+#
+dat_permTar <- data.frame(gene_id=dat_bgQue$tar_geneID,
+                          gene=dat_bgQue$tar_gene,
+                          geneLeng=dat_bgQue$tar_geneLeng,
+                          exon_perTx=dat_bgQue$tar_exon_perTx,
+                          near_geneID=dat_bgQue$near_ensID,
+                          near_gene=dat_bgQue$near_gene,
+                          near_dist=dat_bgQue$near_dist,
+                          stringsAsFactors = FALSE)
+dat_permTar <- dat_permTar[!duplicated(dat_permTar$gene_id),]
+dat_permTar[["grp"]] <- "permute"
+```
+
+* Merge data and make plot
+```{r merge_perm_exp,include=TRUE,eval=FALSE,echo=TRUE}
+## Load database
+dat_exonTx <- rio::import(file.path(res_dir,"refGene_mm10_ensDB_UCSC.xlsx"),which = "exon_tx")
+dat_ensDB <- rio::import(file.path(res_dir,"refGene_mm10_ensDB_UCSC.xlsx"),which = "gene")
+#
+## define Meg3 targets
+mnTar_file <- file.path("/path/to/Meg3 targeted genes to Marmot_JD.xlsx")
+mnTar_list <- rio::import_list(mnTar_file)
+mn_tar <- list()
+mn_dat <- mnTar_list[[1]]
+mn_tar[["MN1"]] <- unique(mn_dat$`Gene Name (ENSEMBL)`)
+mn_dat <- mnTar_list[[5]]
+mn_tar[["MN2"]] <- unique(mn_dat$`Gene Name (ENSEMBL)`)
+##
+## Load ensembl
+ensDB_list <- rio::import_list(ensDB_file)
+ensDB_gene <- ensDB_list$gene
+ensDB_exon <- ensDB_list$exon_tx
+#
+ensDB_dat <- dplyr::select(ensDB_gene,gene_id,gene_name,width,avg_dist)
+# ensDB_dat$tx_num <- ensDB_exon$tx_num[match(ensDB_dat$gene_id,ensDB_dat$gene_id)]
+ensDB_dat$exon_perTx <- ensDB_exon$exon_per_tx[match(ensDB_dat$gene_id,ensDB_dat$gene_id)]
+ensDB_dat <- dplyr::select(ensDB_dat,gene_id,gene_name,width,exon_perTx,avg_dist)
+names(ensDB_dat) <- c("gene_id","gene_symbol","gene_length","exon_perTx","avgDist_intergenic")
+##
+## Load data for plotting
+# load all 
+toPlot_list <- list("all_gene" <- ensDB_dat)
+#
+# load MN1_targets
+dat <- ensDB_dat[ensDB_dat$gene_id %in% mn_tar$MN1,]
+dat[["grp"]] <- "Meg3_target"
+toPlot_list[["Meg3_target"]] <- dat
+#
+# load non_Meg3 targets
+dat <- ensDB_dat[!ensDB_dat$gene_id %in% mn_tar$MN1,]
+dat[["grp"]] <- "non_Meg3_target"
+toPlot_list[["non_Meg3_target"]] <- dat
+
+toPlot_list[["permute"]] <- dat_permTar
+#
+rio::export(toPlot_list,file = "/path/to/resDat_toPlot_ensDB_tarMeg3_permBG_20251031.xlsx")
+##
+## Make plot
+toPlot_dat <- do.call(rbind,toPlot_list)
+toPlot_dat[["cat"]] <- c("exp","perm")[factor(as.numeric(toPlot_dat$grp == "permute"),levels = c(0,1))]
+toPlot_dat$cat <- factor(toPlot_dat$cat,levels = c("perm","exp"))
+# toPlot_dat$grp <- factor(toPlot_dat$grp,levels = c("permute","all_gene","non_Meg3_target","non_MN1_target","MN1_target","non_MN2_target","MN2_target"))
+toPlot_dat$grp <- factor(toPlot_dat$grp,levels = c("permute","all_gene","non_Meg3_target","Meg3_target"))
+p <- ggplot(toPlot_dat,aes(x=grp,y=avgDist_intergenic/1000))+
+  # geom_violin(aes(color=cat))+
+  geom_boxplot(aes(fill=cat))+
+  scale_fill_manual(values = c("white","grey"))+
+  # scale_color_manual(values = c("grey75","grey25"))+
+  # scale_y_continuous(trans="log10")+
+  scale_y_continuous(breaks = c(50,2000))+
+  # scale_y_break(c(60,2000))+
+  labs(x="",y="kilobase",title="Intergenic distance")+
+  theme_classic()
+gg.gap(plot=p,tick_width = c(25,1000),segments = c(275,500),ylim = c(0,3500),rel_heights = c(9,0,1))
+```
+
+## Sessions
+```{r session,include=TRUE,eval=TRUE,echo=FALSE}
+sessionInfo()
+```
+
+The Jun-An Chen Lab, Institute of Molecular Biology, Academia Sinica, Taiwan
